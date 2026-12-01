@@ -29,10 +29,14 @@ final class ContentWorkflowService
     ) {
     }
 
-    public function logCreation(Content $content): void
+    /**
+     * @param string|null $actorLabel Auteur affiché quand il n'y a pas d'utilisateur connecté (ex. « Lucy (API) »).
+     */
+    public function logCreation(Content $content, ?string $actorLabel = null): void
     {
         $statusName = $content->getStatus()?->getName() ?? '—';
-        $lines = ['Statut initial : '.$statusName, 'Par : '.$this->journalFormatter->formatActor($this->currentUser())];
+        $actor = $actorLabel ?? $this->journalFormatter->formatActor($this->currentUser());
+        $lines = ['Statut initial : '.$statusName, 'Par : '.$actor];
         $this->persistLog(
             $content,
             ContentActionLog::TYPE_CREATED,

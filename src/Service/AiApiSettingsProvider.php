@@ -26,6 +26,20 @@ class AiApiSettingsProvider
         return $this->readEnv('AI_API_TOKEN');
     }
 
+    /**
+     * Jeton d'écriture (Lucy → dérush). Base de données en priorité, sinon AI_API_WRITE_TOKEN.
+     */
+    public function getWriteToken(): string
+    {
+        $db = $this->aiApiConfigRepository->find(AiApiConfig::SINGLETON_ID);
+        $t = $db?->getWriteApiToken();
+        if (is_string($t) && trim($t) !== '') {
+            return trim($t);
+        }
+
+        return $this->readEnv('AI_API_WRITE_TOKEN');
+    }
+
     public function getAllowedIpsRaw(): string
     {
         $db = $this->aiApiConfigRepository->find(AiApiConfig::SINGLETON_ID);

@@ -46,6 +46,22 @@ class IntegrationLucController extends AbstractController
                 return $this->redirectToRoute('app_admin_integration_api');
             }
 
+            if ($action === 'generate_write_token') {
+                $token = bin2hex(random_bytes(32));
+                $config->setWriteApiToken($token);
+                $this->entityManager->flush();
+                $this->addFlash('success', 'Nouveau jeton d’écriture généré. Copiez-le maintenant : il ne sera plus affiché en entier.');
+                $this->addFlash('integration_luc_new_write_token', $token);
+
+                return $this->redirectToRoute('app_admin_integration_api');
+            }
+
+            if ($action === 'clear_write_token') {
+                $config->setWriteApiToken(null);
+                $this->entityManager->flush();
+                $this->addFlash('success', 'Jeton d’écriture supprimé : Lucy ne peut plus écrire (sauf AI_API_WRITE_TOKEN dans le .env du serveur).');
+            }
+
             if ($action === 'save_ips') {
                 $config->setAllowedIps($request->request->getString('allowed_ips'));
                 $this->entityManager->flush();
@@ -75,6 +91,9 @@ class IntegrationLucController extends AbstractController
             'effectiveTokenSet' => $effectiveToken !== '',
             'tokenMasked' => $tokenMasked,
             'tokenSource' => $tokenSource,
+            'apiDerushEndpoint' => $baseUrl.'/api/ai/derush',
+            'writeTokenSet' => $this->aiApiSettingsProvider->getWriteToken() !== '',
+            'writeTokenMasked' => $this->maskToken($config->getWriteApiToken()),
         ]);
     }
 

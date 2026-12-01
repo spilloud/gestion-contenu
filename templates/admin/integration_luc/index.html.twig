@@ -48,6 +48,38 @@
     </div>
 
     <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 1rem;">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">1 bis. Jeton d’écriture (dérush par Lucy)</h2>
+        <p style="color: var(--muted); font-size: 0.9rem; margin-top: 0;">
+            Jeton <strong>séparé</strong>, uniquement pour <code>POST {{ apiDerushEndpoint }}</code>. Le jeton ci-dessus ne permet jamais d’écrire.
+            {% if config.writeApiToken %}
+                <br>Jeton d’écriture actuel : <code>{{ writeTokenMasked }}</code>
+            {% elseif writeTokenSet %}
+                <br>Aucun jeton en base : l’API utilise <strong>AI_API_WRITE_TOKEN</strong> du serveur.
+            {% else %}
+                <br><strong>Aucun jeton d’écriture</strong> : Lucy ne peut rien créer (réponse 401).
+            {% endif %}
+        </p>
+        {% for t in app.flashes('integration_luc_new_write_token') %}
+            <div class="flash-success" style="word-break: break-all;">
+                <strong>Jeton d’écriture (copiez maintenant) :</strong><br>
+                <code>{{ t }}</code>
+            </div>
+        {% endfor %}
+        <form method="post" style="display: inline;" onsubmit="return confirm('Un nouveau jeton d’écriture invalide l’ancien. Continuer ?');">
+            <input type="hidden" name="_token" value="{{ csrf_token('integration_luc') }}">
+            <input type="hidden" name="action" value="generate_write_token">
+            <button type="submit" class="btn">Générer un jeton d’écriture</button>
+        </form>
+        {% if config.writeApiToken %}
+            <form method="post" style="display: inline; margin-left: 0.5rem;" onsubmit="return confirm('Supprimer le jeton d’écriture ? Lucy ne pourra plus créer de contenus.');">
+                <input type="hidden" name="_token" value="{{ csrf_token('integration_luc') }}">
+                <input type="hidden" name="action" value="clear_write_token">
+                <button type="submit" class="btn btn-sm" style="background: #64748b;">Supprimer le jeton d’écriture</button>
+            </form>
+        {% endif %}
+    </div>
+
+    <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 1rem;">
         <h2 style="margin-top: 0; font-size: 1.05rem;">2. IP autorisées (optionnel)</h2>
         <p style="color: var(--muted); font-size: 0.9rem;">Laissez vide pour accepter toute IP (recommandé seulement si le token est fort). Sinon : adresse <strong>publique</strong> du VPS n8n (ex. <code>203.0.113.10</code>), plusieurs IP séparées par des <strong>virgules</strong> sans espace.</p>
         <form method="post">
@@ -64,6 +96,7 @@
         <ul style="margin: 0; padding-left: 1.2rem; color: var(--text); line-height: 1.6;">
             <li><strong>KPI (léger)</strong> : <code>{{ apiEndpoint }}</code></li>
             <li><strong>Export métier complet</strong> (posts, clients, vidéos… + pagination <code>page</code> / <code>per_page</code>) : <code>{{ apiFullExportEndpoint }}</code></li>
+            <li><strong>Dérush (écriture, POST JSON)</strong> : <code>{{ apiDerushEndpoint }}</code> — avec le <strong>jeton d’écriture</strong></li>
             <li><strong>Auth</strong> : header <code>Authorization: Bearer VOTRE_TOKEN</code> ou <code>X-API-Key: VOTRE_TOKEN</code></li>
         </ul>
         <p style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0;">Test KPI : <code>curl -H "Authorization: Bearer VOTRE_TOKEN" "{{ apiEndpoint }}"</code></p>

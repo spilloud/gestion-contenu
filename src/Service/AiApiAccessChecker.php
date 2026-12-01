@@ -7,7 +7,8 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Authentification et contrôle IP pour les endpoints lecture seule sous /api/ai (Lucy, n8n).
+ * Authentification et contrôle IP pour les endpoints sous /api/ai (Lucy, n8n).
+ * validate() = jeton de lecture ; validateWrite() = jeton d'écriture (distinct, jamais interchangeable).
  */
 final class AiApiAccessChecker
 {
@@ -19,7 +20,17 @@ final class AiApiAccessChecker
 
     public function validate(Request $request): ?JsonResponse
     {
-        if (!$this->isAuthorized($request)) {
+        return $this->check($request, $this->aiApiSettingsProvider->getToken());
+    }
+
+    public function validateWrite(Request $request): ?JsonResponse
+    {
+        return $this->check($request, $this->aiApiSettingsProvider->getWriteToken());
+    }
+
+    private function check(Request $request, string $configuredToken): ?JsonResponse
+    {
+        if (!$this->isAuthorized($request, $configuredToken)) {
             return new JsonResponse(['error' => 'Unauthorized'], 401);
         }
 
@@ -49,9 +60,8 @@ final class AiApiAccessChecker
         return null;
     }
 
-    private function isAuthorized(Request $request): bool
+    private function isAuthorized(Request $request, string $configuredToken): bool
     {
-        $configuredToken = $this->aiApiSettingsProvider->getToken();
         if ($configuredToken === '') {
             return false;
         }

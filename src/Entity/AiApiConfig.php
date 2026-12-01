@@ -25,6 +25,10 @@ class AiApiConfig
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $allowedIps = null;
 
+    /** Jeton séparé pour les routes d'écriture (POST /api/ai/derush). Le jeton de lecture ne permet jamais d'écrire. */
+    #[ORM\Column(length: 512, nullable: true)]
+    private ?string $writeApiToken = null;
+
     public function getId(): int
     {
         return $this->id;
@@ -50,6 +54,18 @@ class AiApiConfig
     public function setAllowedIps(?string $allowedIps): static
     {
         $this->allowedIps = $allowedIps === null || trim($allowedIps) === '' ? null : trim($allowedIps);
+
+        return $this;
+    }
+
+    public function getWriteApiToken(): ?string
+    {
+        return $this->writeApiToken;
+    }
+
+    public function setWriteApiToken(?string $writeApiToken): static
+    {
+        $this->writeApiToken = $writeApiToken === null || $writeApiToken === '' ? null : $writeApiToken;
 
         return $this;
     }

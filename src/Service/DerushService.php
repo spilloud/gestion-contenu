@@ -37,7 +37,7 @@ final class DerushService
     }
 
     /**
-     * @param list<array{title?: mixed, has_subtitles?: mixed, date?: mixed, montage_due_on?: mixed}> $rows
+     * @param list<array{title?: mixed, has_subtitles?: mixed, date?: mixed, montage_due_on?: mixed, prompter_text?: mixed}> $rows
      * @param list<int>                                                                                 $plannedIds
      * @param array<int|string, mixed>                                                                  $plannedMontageDue
      * @param array{
@@ -164,6 +164,7 @@ final class DerushService
             }
 
             $hasSubtitles = in_array($row['has_subtitles'] ?? '', ['1', 1, true, 'true', 'on'], true);
+            $prompterText = isset($row['prompter_text']) && is_string($row['prompter_text']) ? $row['prompter_text'] : null;
             $rowDate = isset($row['date']) && is_scalar($row['date']) ? (string) $row['date'] : null;
             $parsedDate = $this->montageDueOnResolver->parseOptional($rowDate);
             if ($rowDate !== null && trim($rowDate) !== '' && $parsedDate === null) {
@@ -196,6 +197,7 @@ final class DerushService
                         $hasSubtitles ? 170 : 180,
                     ))
                     ->setVideoHasSubtitles($hasSubtitles)
+                    ->setVideoPrompterText($prompterText)
                     ->setVideoEditUrl($rushesUrl);
 
                 $this->videoAssigneeResolver->applyClientTeamDefaultsForForm($content);
@@ -225,6 +227,7 @@ final class DerushService
                 ->setFormat($videoFormat)
                 ->setStatus($statusMontageAFaire)
                 ->setVideoHasSubtitles($hasSubtitles)
+                ->setVideoPrompterText($prompterText)
                 ->setVideoRushesUrl($rushesUrl)
                 ->setAsanaMontageDueOn($montageDue);
 

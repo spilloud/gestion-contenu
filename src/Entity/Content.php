@@ -88,6 +88,10 @@ class Content
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $videoCaption = null;
 
+    /** Texte du prompteur (script lu au tournage) : aide à attribuer les prises et à générer les sous-titres. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $videoPrompterText = null;
+
     #[ORM\Column(length: 32, nullable: true, unique: true)]
     private ?string $asanaTaskGid = null;
 
@@ -375,6 +379,19 @@ class Content
     public function setVideoCaption(?string $videoCaption): static
     {
         $this->videoCaption = $videoCaption;
+
+        return $this;
+    }
+
+    public function getVideoPrompterText(): ?string
+    {
+        return $this->videoPrompterText;
+    }
+
+    public function setVideoPrompterText(?string $videoPrompterText): static
+    {
+        $videoPrompterText = $videoPrompterText === null ? null : trim($videoPrompterText);
+        $this->videoPrompterText = $videoPrompterText === '' ? null : $videoPrompterText;
 
         return $this;
     }

@@ -22,6 +22,7 @@ class AiDerushController extends AbstractController
     private const MAX_VIDEOS = 30;
     private const DUPLICATE_WINDOW_MINUTES = 30;
     private const ACTOR = 'Lucy (API)';
+    public const MAX_PROMPTER_LENGTH = 50000;
 
     public function __construct(
         private readonly AiApiAccessChecker $aiApiAccessChecker,
@@ -101,7 +102,12 @@ class AiDerushController extends AbstractController
                     $errors[] = sprintf('videos[%d].date : format AAAA-MM-JJ.', $i);
                     continue;
                 }
-                $rows[] = ['title' => $title, 'has_subtitles' => $hasSubtitles ? '1' : '0', 'date' => $date];
+                $prompterText = $v['prompterText'] ?? null;
+                if ($prompterText !== null && (!is_string($prompterText) || mb_strlen($prompterText) > self::MAX_PROMPTER_LENGTH)) {
+                    $errors[] = sprintf('videos[%d].prompterText : texte (%d caractères max).', $i, self::MAX_PROMPTER_LENGTH);
+                    continue;
+                }
+                $rows[] = ['title' => $title, 'has_subtitles' => $hasSubtitles ? '1' : '0', 'date' => $date, 'prompter_text' => $prompterText];
             }
         }
 

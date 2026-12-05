@@ -123,6 +123,12 @@ class VideoContentType extends AbstractType
             ->add('videoCaption', TextareaType::class, [
                 'label' => 'Légende',
                 'required' => false,
+            ])
+            ->add('videoPrompterText', TextareaType::class, [
+                'label' => 'Texte du prompteur',
+                'required' => false,
+                'help' => 'Le script lu au tournage. Sert à attribuer les prises et aux sous-titres automatiques.',
+                'attr' => ['rows' => 6],
             ]);
 
         $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event): void {

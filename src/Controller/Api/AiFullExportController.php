@@ -277,6 +277,7 @@ class AiFullExportController extends AbstractController
                 'finalFilename' => $c->getVideoFinalFilename(),
                 'thumbnailUrl' => $c->getVideoThumbnailUrl(),
                 'caption' => $c->getVideoCaption(),
+                'prompterText' => $c->getVideoPrompterText(),
             ],
             'asana' => [
                 'taskGid' => $c->getAsanaTaskGid(),

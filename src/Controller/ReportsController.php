@@ -87,7 +87,7 @@ class ReportsController extends AbstractController
             // Montage = "fait" dès qu'on n'est plus en dérush/montage à faire.
             ['key' => 'montage', 'label' => 'Montage', 'doneIfNotIn' => ['Tournage à prévoir', 'Montage à faire']],
             // Sous-titres = "fait" si on n'est pas dans l'étape sous-titres (ou avant). On reste simple.
-            ['key' => 'subtitles', 'label' => 'Sous-titres', 'doneIfNotIn' => ['Tournage à prévoir', 'Montage à faire', 'Sous-titres à valider']],
+            ['key' => 'subtitles', 'label' => 'Sous-titres', 'doneIfNotIn' => ['Tournage à prévoir', 'Montage à faire', 'Sous-titres à faire', 'Sous-titres à valider']],
             // Terminé = statut final (on couvre plusieurs libellés possibles).
             ['key' => 'done', 'label' => 'Terminé', 'doneIfIn' => ['Publiée', 'Programmée']],
         ];

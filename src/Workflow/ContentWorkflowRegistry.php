@@ -20,19 +20,22 @@ final class ContentWorkflowRegistry
     public const VIDEO_PHASES = [
         ['label' => 'Planif.', 'statuses' => ['Tournage à prévoir']],
         ['label' => 'Montage', 'statuses' => ['Montage à faire']],
-        ['label' => 'Qualité', 'statuses' => ['Sous-titres à valider', 'À valider (CM)']],
+        ['label' => 'Qualité', 'statuses' => ['Sous-titres à faire', 'Sous-titres à valider', 'À valider (CM)']],
         ['label' => 'Client', 'statuses' => ['À valider (Client)']],
         ['label' => 'Diffusion', 'statuses' => ['Prête à programmer', 'Programmée', 'Publiée']],
     ];
 
     /**
-     * Parcours vidéo (8 statuts). « Sous-titres à valider » seulement si la vidéo a des sous-titres.
+     * Parcours vidéo (9 statuts). « Sous-titres à valider » seulement si la vidéo a des sous-titres.
+     * « Sous-titres à faire » : montage jugé bon par un humain, Lucy envoie à SubMagic puis pose le lien
+     * (POST /api/ai/contents/{id}/subtitles) — étape facultative, le parcours manuel reste possible.
      *
      * @var list<string>
      */
     public const VIDEO_ORDER = [
         'Tournage à prévoir',
         'Montage à faire',
+        'Sous-titres à faire',
         'Sous-titres à valider',
         'À valider (CM)',
         'À valider (Client)',
@@ -184,13 +187,21 @@ final class ContentWorkflowRegistry
             return null;
         }
 
-        $previous = $order[$index - 1];
-        // Sans sous-titres, on saute l'étape « Sous-titres à valider ».
-        if ($isVideo && $previous === 'Sous-titres à valider' && $content->getVideoHasSubtitles() !== true) {
-            return $order[$index - 2] ?? null;
+        // Sans sous-titres, on saute « Sous-titres à valider ». « Sous-titres à faire » est facultatif :
+        // sans trace dans le journal, on ne recule pas dedans (retour direct en montage).
+        for ($i = $index - 1; $i >= 0; --$i) {
+            $previous = $order[$i];
+            if ($isVideo && $previous === 'Sous-titres à faire') {
+                continue;
+            }
+            if ($isVideo && $previous === 'Sous-titres à valider' && $content->getVideoHasSubtitles() !== true) {
+                continue;
+            }
+
+            return $previous;
         }
 
-        return $previous;
+        return null;
     }
 
     /**
@@ -268,6 +279,22 @@ final class ContentWorkflowRegistry
                     'subtitle' => $content->getVideoHasSubtitles() === true
                         ? 'Clôture la tâche Asana montage. Passe en « Sous-titres à valider » (tâche Asana CM).'
                         : 'Clôture la tâche Asana montage. Passe en « À valider (CM) ».',
+                    'variant' => 'primary',
+                    'group' => null,
+                ],
+                [
+                    'id' => 'montage_done_auto_subtitles',
+                    'label' => 'Montage OK → sous-titres automatiques',
+                    'subtitle' => 'Clôture la tâche Asana montage. Passe en « Sous-titres à faire » : Lucy envoie la vidéo à SubMagic et pose le lien.',
+                    'variant' => 'secondary',
+                    'group' => null,
+                ],
+            ],
+            'Sous-titres à faire' => [
+                [
+                    'id' => 'subtitles_ready',
+                    'label' => 'Sous-titres SubMagic prêts',
+                    'subtitle' => 'Normalement fait par Lucy. À la main : collez d\'abord le lien SubMagic dans la fiche. Passe en « Sous-titres à valider » (tâche Asana CM).',
                     'variant' => 'primary',
                     'group' => null,
                 ],
@@ -379,6 +406,18 @@ final class ContentWorkflowRegistry
                 'to' => 'À valider (CM)', // remplacé par statusAfterMontage() dans getTransition()
                 'label' => 'Montage terminé',
                 'effects' => ['complete_asana_montage'],
+            ],
+            'montage_done_auto_subtitles' => [
+                'from' => ['Montage à faire'],
+                'to' => 'Sous-titres à faire',
+                'label' => 'Montage OK, sous-titres automatiques demandés',
+                'effects' => ['complete_asana_montage', 'set_subtitles_yes'],
+            ],
+            'subtitles_ready' => [
+                'from' => ['Sous-titres à faire'],
+                'to' => 'Sous-titres à valider',
+                'label' => 'Sous-titres SubMagic prêts',
+                'effects' => ['set_subtitles_yes'],
             ],
             'subtitles_validated' => [
                 'from' => ['Sous-titres à valider'],

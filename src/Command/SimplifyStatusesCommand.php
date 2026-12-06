@@ -63,9 +63,9 @@ final class SimplifyStatusesCommand extends Command
     /** Doublon : on supprime uniquement l'exemplaire sans contenu. */
     private const DEDUPLICATE = 'Tournage à prévoir';
 
-    /** Les 12 statuts attendus à la fin. */
+    /** Les 13 statuts attendus à la fin (« Sous-titres à faire » ajouté le 6.12.2026 par migration). */
     private const EXPECTED_FINAL = [
-        'Tournage à prévoir', 'Montage à faire', 'Sous-titres à valider', 'À valider (CM)', 'À valider (Client)',
+        'Tournage à prévoir', 'Montage à faire', 'Sous-titres à faire', 'Sous-titres à valider', 'À valider (CM)', 'À valider (Client)',
         'Prête à programmer', 'Programmée', 'Publiée',
         'Brouillon (idée)', 'En préparation', 'À valider (post)', 'Prêt à publier',
     ];

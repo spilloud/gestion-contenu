@@ -30,6 +30,7 @@ final class EditorWorkloadPlanningBuilder
 
     /** Montage livré : validations, sous-titres, programmation (hors Publiée). */
     private const DELIVERED_STATUSES = [
+        'Sous-titres à faire',
         'Sous-titres à valider',
         'À valider (CM)',
         'À valider (Client)',

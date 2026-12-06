@@ -46,9 +46,11 @@ final class ContentWorkflowService
     }
 
     /**
+     * @param string|null $actorLabel Auteur affiché sans utilisateur connecté (ex. « Lucy (API) »).
+     *
      * @return array{ok: bool, message?: string}
      */
-    public function applyTransition(Content $content, string $actionId, bool $fromAsana = false, ?string $asanaActorName = null): array
+    public function applyTransition(Content $content, string $actionId, bool $fromAsana = false, ?string $asanaActorName = null, ?string $actorLabel = null): array
     {
         $transition = $this->registry->getTransition($actionId, $content);
         if ($transition === null) {
@@ -74,7 +76,7 @@ final class ContentWorkflowService
             $this->applyEffect($content, $effect, $fromAsana);
         }
 
-        $actorOverride = null;
+        $actorOverride = $actorLabel;
         if ($fromAsana) {
             $actorOverride = ($asanaActorName !== null && trim($asanaActorName) !== '')
                 ? trim($asanaActorName).' (via Asana)'
@@ -95,7 +97,7 @@ final class ContentWorkflowService
         );
 
         $this->entityManager->flush();
-        $this->afterStatusChange($content, $oldName, $newStatus->getName() ?? '');
+        $this->afterStatusChange($content, $oldName, $newStatus->getName() ?? '', $actorLabel);
 
         return ['ok' => true];
     }
@@ -219,7 +221,7 @@ final class ContentWorkflowService
         $this->asanaService->completeTask($gid);
     }
 
-    private function afterStatusChange(Content $content, string $from, string $to): void
+    private function afterStatusChange(Content $content, string $from, string $to, ?string $actorLabel = null): void
     {
         if (!$this->formatHelper->isVideoContent($content)) {
             $this->completePostProductionAsanaIfNeeded($content, $from, $to);
@@ -242,7 +244,7 @@ final class ContentWorkflowService
         $gid = $this->montageAsanaTrigger->resolveMontageTaskLink($content, false);
         if ($gid) {
             $user = $this->currentUser();
-            $actor = $user instanceof User ? ($user->getName() ?? $user->getUserIdentifier()) : '—';
+            $actor = $user instanceof User ? ($user->getName() ?? $user->getUserIdentifier()) : ($actorLabel ?? '—');
             $text = trim("Statut : $from → $to\nPar : @$actor");
             $this->asanaService->addCommentToTask($gid, $text);
         }

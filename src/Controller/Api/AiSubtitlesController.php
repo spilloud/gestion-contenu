@@ -19,7 +19,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Écriture Lucy : sous-titres automatiques prêts (jeton d'écriture).
  * Pose le lien SubMagic et passe « Sous-titres à faire » → « Sous-titres à valider »
  * par le même circuit que le bouton de la fiche (journal + tâche Asana « Relecture de sous-titres »).
- * Si l'équipe a déjà mis la vidéo en « Sous-titres à valider », pose seulement le lien manquant.
+ * Si la vidéo est déjà plus loin (relecture ou validation CM), pose seulement le lien manquant.
  */
 #[Route('/api/ai')]
 class AiSubtitlesController extends AbstractController
@@ -27,6 +27,7 @@ class AiSubtitlesController extends AbstractController
     private const ACTOR = 'Lucy (API)';
     private const FROM_STATUS = 'Sous-titres à faire';
     private const TO_STATUS = 'Sous-titres à valider';
+    private const LINK_ONLY_STATUSES = [self::TO_STATUS, 'À valider (CM)'];
 
     public function __construct(
         private readonly AiApiAccessChecker $aiApiAccessChecker,
@@ -79,14 +80,15 @@ class AiSubtitlesController extends AbstractController
         $previousUrl = $content->getVideoSubmagicUrl();
         $hadUrl = $previousUrl !== null && trim($previousUrl) !== '';
 
-        $linkOnly = $previousStatus === self::TO_STATUS && !$hadUrl;
+        $acceptsLink = in_array($previousStatus, self::LINK_ONLY_STATUSES, true);
+        $linkOnly = $acceptsLink && !$hadUrl;
 
         if ($previousStatus !== self::FROM_STATUS && !$linkOnly) {
             return new JsonResponse([
                 'ok' => false,
-                'error' => $previousStatus === self::TO_STATUS
+                'error' => $acceptsLink
                     ? 'La vidéo a déjà un lien SubMagic : rien n\'a été modifié.'
-                    : sprintf('La vidéo n\'est ni en « %s » ni en « %s » (statut actuel : « %s ») : rien n\'a été modifié.', self::FROM_STATUS, self::TO_STATUS, $previousStatus ?? '—'),
+                    : sprintf('Lien accepté seulement en « %s » (statut actuel : « %s ») : rien n\'a été modifié.', implode(' », « ', [self::FROM_STATUS, ...self::LINK_ONLY_STATUSES]), $previousStatus ?? '—'),
                 'id' => $content->getId(),
                 'title' => $content->getTitle(),
                 'previousStatus' => $previousStatus,

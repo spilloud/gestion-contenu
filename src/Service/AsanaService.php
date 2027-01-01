@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\Content;
 use App\Entity\ShootingRequest;
 use App\Repository\ContentRepository;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class AsanaService
@@ -206,7 +207,7 @@ class AsanaService
     /**
      * Cherche une tâche montage existante dans le projet client (création manuelle Asana incluse).
      */
-    public function findMontageTaskForVideo(Content $content, string $videoUrl): ?string
+    public function findMontageTaskForVideo(Content $content, string $videoUrl, bool $byFicheLinkOnly = false): ?string
     {
         if (!$this->isEnabled()) {
             return null;
@@ -224,6 +225,9 @@ class AsanaService
         foreach ($this->iterateProjectTasks($projectGid, ['name', 'notes', 'completed', 'gid']) as $task) {
             $score = $this->scoreMontageTaskMatch($task, $content, $videoUrl);
             if ($score < 0) {
+                continue;
+            }
+            if ($byFicheLinkOnly && !preg_match('#/videos/fiche/'.$content->getId().'(?!\d)#', (string) ($task['notes'] ?? ''))) {
                 continue;
             }
             if ($score > $bestScore) {
@@ -396,6 +400,7 @@ class AsanaService
                         'Content-Type' => 'application/json',
                     ],
                     'json' => ['data' => $taskData],
+                    'max_duration' => 30,
                 ]),
             ];
         }
@@ -408,8 +413,14 @@ class AsanaService
         $responses = array_map(static fn (array $item) => $item['response'], $batch);
 
         foreach ($this->httpClient->stream($responses) as $response => $chunk) {
-            if (!method_exists($chunk, 'isLast') || !$chunk->isLast()) {
-                continue;
+            try {
+                // isTimeout() d'abord : sinon isLast() lève une exception et toute la demande échoue,
+                // alors que les tâches existent déjà dans Asana (dérush du 08/12/2026).
+                if ($chunk->isTimeout() || !$chunk->isLast()) {
+                    continue;
+                }
+            } catch (TransportExceptionInterface) {
+                continue; // réponse perdue : la tâche est retrouvée ensuite par son lien de fiche
             }
 
             $content = null;

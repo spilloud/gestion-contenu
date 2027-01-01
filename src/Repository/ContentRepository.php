@@ -335,6 +335,27 @@ class ContentRepository extends ServiceEntityRepository
     }
 
     /**
+     * Vidéos récentes à monter sans tâche Asana liée (réponse d'Asana perdue à la création).
+     *
+     * @return Content[]
+     */
+    public function findRecentVideosWithoutMontageTask(\DateTimeImmutable $from, \DateTimeImmutable $to, int $limit = 40): array
+    {
+        return $this->createQueryBuilder('c')
+            ->innerJoin('c.format', 'f')->addSelect('f')
+            ->innerJoin('c.status', 's')->addSelect('s')
+            ->innerJoin('c.client', 'cl')->addSelect('cl')
+            ->andWhere('LOWER(f.name) IN (:video)')->setParameter('video', ['vidéo', 'video'])
+            ->andWhere('s.name = :status')->setParameter('status', 'Montage à faire')
+            ->andWhere('c.asanaTaskGid IS NULL')
+            ->andWhere('c.createdAt BETWEEN :from AND :to')->setParameter('from', $from)->setParameter('to', $to)
+            ->orderBy('c.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * @deprecated Utiliser findContentsForAsanaSync
      *
      * @return Content[]

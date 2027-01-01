@@ -98,6 +98,8 @@ final class AsanaBidirectionalSyncService
         $errors = 0;
         $skipped = 0;
 
+        $this->relinkMissingMontageTasks();
+
         foreach ($this->contentRepository->findContentsForAsanaSync() as $content) {
             try {
                 // La boucle dure plusieurs minutes : on relit le statut, quelqu'un a pu le changer entre-temps.
@@ -141,6 +143,36 @@ final class AsanaBidirectionalSyncService
         }
 
         return ['updated' => $updated, 'errors' => $errors, 'skipped' => $skipped];
+    }
+
+    /**
+     * Retrouve les tâches créées dans Asana dont le lien n'a pas pu être enregistré.
+     * N'en crée aucune : seule une tâche qui porte l'adresse de la fiche est reliée.
+     */
+    public function relinkMissingMontageTasks(): int
+    {
+        $linked = 0;
+        $videos = $this->contentRepository->findRecentVideosWithoutMontageTask(
+            new \DateTimeImmutable('-14 days'),
+            new \DateTimeImmutable('-5 minutes'),
+        );
+
+        foreach ($videos as $content) {
+            try {
+                $gid = $this->asanaService->findMontageTaskForVideo($content, '', true);
+                if ($gid === null || $this->contentRepository->isAsanaTaskGidLinkedToOtherContent($gid, $content->getId())) {
+                    continue;
+                }
+                $content->setAsanaTaskGid($gid);
+                $this->persistAsanaLog($content, 'Tâche Asana reliée', 'Lien retrouvé automatiquement.');
+                $this->entityManager->flush();
+                ++$linked;
+            } catch (\Throwable) {
+                // nouvel essai à la prochaine synchro
+            }
+        }
+
+        return $linked;
     }
 
     /**

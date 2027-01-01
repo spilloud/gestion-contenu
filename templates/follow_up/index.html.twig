@@ -1,0 +1,128 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}À relancer{% endblock %}
+
+{% macro reminder(rows, signature) %}Bonjour,
+
+Il nous manque encore votre validation pour :
+{% for r in rows %}- {{ r.title }} ({{ r.late > 0 ? 'était prévu' : 'prévu' }} le {{ r.date|date('d.m.Y') }})
+{% endfor %}
+
+Pouvez-vous nous donner votre retour ?
+
+Merci et belle journée,
+{{ signature }}{% endmacro %}
+
+{% block body %}
+{% import _self as msg %}
+{% include 'follow_up/_styles.html.twig' %}
+<style>
+    .fu { max-width: 1000px; }
+    .fu h1 { margin: 0 0 1rem; }
+    .fu-chips { --link: var(--text); --link-hover: var(--text); display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .fu-chips a { padding: 0.42rem 0.85rem; border: 1px solid var(--card-border); border-radius: 999px; background: var(--card-bg); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+    .fu-chips a.is-on { --link: #fff; --link-hover: #fff; background: #5b21b6; border-color: #5b21b6; }
+    .fu-section { margin-bottom: 1.8rem; }
+    .fu-section h2 { margin: 0 0 0.25rem; font-size: 1.2rem; }
+    .fu-section > p, .fu-form > p { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.92rem; }
+    .fu-client { margin-bottom: 1rem; }
+    .fu-client__head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.4rem; }
+    .fu-client__head strong { margin-right: auto; }
+    .fu-all { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; cursor: pointer; }
+    .fu-all input { width: 1.05rem; height: 1.05rem; margin: 0; }
+    .fu-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem 1rem; padding: 0.8rem 0.95rem; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card-bg); box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.12); }
+    .fu-empty { padding: 1.2rem; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card-bg); }
+</style>
+{% set show_cm = selected == 'tous' %}
+<div class="fu">
+    <h1>À relancer</h1>
+
+    <nav class="fu-chips" aria-label="Community manager">
+        <a href="{{ path('app_follow_up', {cm: 'tous'}) }}" {% if show_cm %}class="is-on" aria-current="true"{% endif %}>Toute l’équipe ({{ total }})</a>
+        {% for m in managers %}
+            <a href="{{ path('app_follow_up', {cm: m.id}) }}" {% if selected == m.id ~ '' %}class="is-on" aria-current="true"{% endif %}>{{ m.name }} ({{ m.count }})</a>
+        {% endfor %}
+    </nav>
+
+    <section class="fu-section">
+        {% set count = upcoming|reduce((n, rows) => n + rows|length, 0) %}
+        <h2>À valider avant publication ({{ count }})</h2>
+        <p>Publication aujourd’hui ou dans les 7 jours.</p>
+        {% for client, rows in upcoming %}
+            {% set waiting_client = rows|filter(r => r.stage == 'client') %}
+            <div class="fu-client">
+                <div class="fu-client__head">
+                    <strong>{{ client }}</strong>
+                    {% if waiting_client is not empty %}<button type="button" class="btn btn-sm" data-fu-copy="{{ msg.reminder(waiting_client, signature)|e('html_attr') }}">Copier la relance client</button>{% endif %}
+                </div>
+                <div class="fu-list">{% for row in rows %}{% include 'follow_up/_row.html.twig' with {show_client: false} %}{% endfor %}</div>
+            </div>
+        {% else %}
+            <div class="fu-empty">Rien d’urgent. 👍</div>
+        {% endfor %}
+    </section>
+
+    {% if overdue is not empty %}
+    <section class="fu-section">
+        {% set count = overdue|reduce((n, rows) => n + rows|length, 0) %}
+        <h2>Date dépassée : déjà publiés ? ({{ count }})</h2>
+        <form method="post" action="{{ path('app_follow_up_published') }}" class="fu-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('follow_up_published') }}">
+            <input type="hidden" name="cm" value="{{ selected }}">
+            <p>{% if canConfirm %}Coche ceux qui sont en ligne : ils passeront en « Publiée ».{% endif %} Pour les autres, ouvre la fiche et change la date.</p>
+            {% for client, rows in overdue %}
+                {% set waiting_client = rows|filter(r => r.stage == 'client') %}
+                <div class="fu-client">
+                    <div class="fu-client__head">
+                        <strong>{{ client }} ({{ rows|length }})</strong>
+                        {% if waiting_client is not empty %}<button type="button" class="btn btn-sm" data-fu-copy="{{ msg.reminder(waiting_client, signature)|e('html_attr') }}">Copier la relance client</button>{% endif %}
+                        {% if canConfirm and rows|length > 1 %}<label class="fu-all"><input type="checkbox" data-fu-all> Tout cocher</label>{% endif %}
+                    </div>
+                    <div class="fu-list">{% for row in rows %}{% include 'follow_up/_row.html.twig' with {selectable: canConfirm, show_client: false} %}{% endfor %}</div>
+                </div>
+            {% endfor %}
+            {% if canConfirm %}
+                <div class="fu-bar">
+                    <span data-fu-count>Aucun contenu coché</span>
+                    <button type="submit" class="btn" data-fu-submit>Oui, déjà publiés</button>
+                </div>
+            {% endif %}
+        </form>
+    </section>
+    {% endif %}
+</div>
+<script>
+(function () {
+    document.querySelectorAll('[data-fu-copy]').forEach(function (b) {
+        var label = b.textContent;
+        b.addEventListener('click', function () {
+            navigator.clipboard.writeText(b.dataset.fuCopy).then(function () { b.textContent = 'Copié ✓'; }, function () { b.textContent = 'Copie impossible'; })
+                .finally(function () { setTimeout(function () { b.textContent = label; }, 1800); });
+        });
+    });
+    var form = document.querySelector('.fu-form'), submit = form && form.querySelector('[data-fu-submit]');
+    if (!submit) { return; }
+    var count = form.querySelector('[data-fu-count]');
+    function refresh() {
+        var n = form.querySelectorAll('.fu-check:checked').length;
+        count.textContent = n === 0 ? 'Aucun contenu coché' : n + (n > 1 ? ' contenus cochés' : ' contenu coché');
+        submit.disabled = n === 0;
+        form.querySelectorAll('[data-fu-all]').forEach(function (all) {
+            all.checked = !all.closest('.fu-client').querySelector('.fu-check:not(:checked)');
+        });
+    }
+    form.addEventListener('change', function (e) {
+        if (e.target.matches('[data-fu-all]')) {
+            e.target.closest('.fu-client').querySelectorAll('.fu-check').forEach(function (c) { c.checked = e.target.checked; });
+        }
+        refresh();
+    });
+    form.addEventListener('submit', function (e) {
+        var n = form.querySelectorAll('.fu-check:checked').length;
+        if (!confirm('Passer ' + n + (n > 1 ? ' contenus' : ' contenu') + ' en « Publiée » ?')) { e.preventDefault(); return; }
+        submit.disabled = true;
+    });
+    refresh();
+})();
+</script>
+{% endblock %}

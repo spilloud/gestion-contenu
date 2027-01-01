@@ -106,6 +106,17 @@ class Content
     #[ORM\Column(length: 500, nullable: true)]
     private ?string $captionError = null;
 
+    /** Dernier contrôle de Lucy dans Metricool : published, unsure ou not_found. */
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $publicationCheck = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $publicationCheckedAt = null;
+
+    /** Lien du post retrouvé. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $publicationUrl = null;
+
     /** Nom du fichier dans var/uploads/visuals. */
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $visualFilename = null;
@@ -450,6 +461,30 @@ class Content
     public function setCaptionProposedAt(?\DateTimeImmutable $captionProposedAt): static
     {
         $this->captionProposedAt = $captionProposedAt;
+
+        return $this;
+    }
+
+    public function getPublicationCheck(): ?string
+    {
+        return $this->publicationCheck;
+    }
+
+    public function getPublicationCheckedAt(): ?\DateTimeImmutable
+    {
+        return $this->publicationCheckedAt;
+    }
+
+    public function getPublicationUrl(): ?string
+    {
+        return $this->publicationUrl;
+    }
+
+    public function recordPublicationCheck(string $result, ?string $url): static
+    {
+        $this->publicationCheck = $result;
+        $this->publicationCheckedAt = new \DateTimeImmutable();
+        $this->publicationUrl = $url;
 
         return $this;
     }

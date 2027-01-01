@@ -1,0 +1,16 @@
+{# Une ligne « à relancer ». Attend : row, show_cm ; selectable pour la case à cocher #}
+{% set back = app.request.requestUri %}
+<div class="fu-row">
+    {% if selectable ?? false %}<input type="checkbox" class="fu-check" name="ids[]" value="{{ row.id }}" aria-label="Déjà publié : {{ row.title }}">{% endif %}
+    <span class="fu-late {{ row.late > 0 ? 'is-late' : 'is-soon' }}">{{ row.late > 0 ? '+' ~ row.late ~ ' j' : (row.late == 0 ? 'Aujourd’hui' : 'Dans ' ~ (0 - row.late) ~ ' j') }}</span>
+    <span class="fu-main">
+        <a href="{{ row.isVideo ? path('app_video_show', {id: row.id, return_to: back}) : path('app_content_edit', {id: row.id, return_to: back}) }}">{{ row.title }}</a>
+        <small>{% if show_client ?? true %}{{ row.client }} · {% endif %}{{ row.format }} · prévu le {{ row.date|date('d.m.Y') }}{% if show_cm %} · {{ row.cmName ?? 'sans CM' }}{% endif %}</small>
+        {% if row.check == 'unsure' %}<small class="fu-check-note">Lucy hésite : peut-être publié{% if row.url %} · <a href="{{ row.url }}" target="_blank" rel="noopener">voir le post</a>{% endif %}</small>
+        {% elseif row.check == 'not_found' %}<small class="fu-check-note">Pas retrouvé dans Metricool le {{ row.checkedAt|date('d.m.Y') }}</small>{% endif %}
+    </span>
+    <span class="fu-side">
+        <span class="fu-stage fu-stage--{{ row.stage }}">{{ {client: 'Chez le client', cm: 'À valider (CM)', post: 'Post à valider'}[row.stage] ?? row.status }}</span>
+        <small>{{ row.waiting == 0 ? 'depuis aujourd’hui' : 'depuis ' ~ row.waiting ~ ' j' }}</small>
+    </span>
+</div>

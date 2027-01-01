@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Repository\ClientRepository;
 use App\Repository\ContentRepository;
 use App\Repository\StatusRepository;
+use App\Service\ValidationFollowUp;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -19,11 +20,13 @@ use Symfony\Component\Routing\Attribute\Route;
 class DefaultController extends AbstractController
 {
     private const QUICK_CLIENTS = 8;
+    private const FOLLOW_UPS = 3;
 
     public function __construct(
         private readonly ContentRepository $contentRepository,
         private readonly ClientRepository $clientRepository,
         private readonly StatusRepository $statusRepository,
+        private readonly ValidationFollowUp $validationFollowUp,
     ) {
     }
 
@@ -46,7 +49,16 @@ class DefaultController extends AbstractController
             static fn (Client $c): bool => $c->getCommunityManager()?->getId() === $user->getId(),
         ));
 
+        // Les monteurs ne relancent personne : bloc réservé aux CM (leurs contenus) et aux admins (toute l'équipe).
+        $followUps = $isAdmin || $user->isCommunityManager()
+            ? $this->validationFollowUp->find($isAdmin ? null : $user->getId())
+            : ['upcoming' => [], 'overdue' => []];
+
         return $this->render('dashboard/index.html.twig', [
+            'followUps' => array_slice($followUps['upcoming'], 0, self::FOLLOW_UPS),
+            'followUpCount' => count($followUps['upcoming']),
+            'overdueCount' => count($followUps['overdue']),
+            'followUpScope' => $isAdmin ? 'tous' : $user->getId(),
             'userDisplayName' => $user->getName() ?? $user->getUserIdentifier(),
             'todos' => $this->todos($user, $isAdmin, $myClients),
             'quickClients' => $this->busiestClients($myClients !== [] && !$isAdmin ? $myClients : $clients),

@@ -96,6 +96,11 @@ class ContentType extends AbstractType
                 'label' => 'Texte / légende du post',
                 'required' => false,
             ])
+            ->add('captionBrief', TextareaType::class, [
+                'label' => 'De quoi parle ce post ?',
+                'required' => false,
+                'attr' => ['rows' => 2, 'maxlength' => 1000, 'placeholder' => 'Ex. : ouverture de la patinoire le 12 janvier, entrée gratuite pour les enfants'],
+            ])
             ->add('asanaMontageDueOn', DateType::class, [
                 'label' => 'Échéance monteur (Asana)',
                 'widget' => 'single_text',

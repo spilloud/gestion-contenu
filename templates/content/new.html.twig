@@ -67,6 +67,8 @@
                 {% endif %}
             </div>
 
+            {% include 'content/_notes_details.html.twig' %}
+
             {{ form_rest(form) }}
 
             <div class="content-fiche__save-bar">
@@ -78,21 +80,9 @@
     </div>
 </div>
 
+{% include 'content/_caption_assets.html.twig' %}
 <script>
 (function () {
-    document.querySelectorAll('.js-vf-link-open').forEach(function (btn) {
-        var input = document.getElementById(btn.getAttribute('data-input-id'));
-        if (!input) return;
-        function sync() {
-            var v = (input.value || '').trim();
-            btn.href = v || '#';
-            btn.hidden = !v;
-        }
-        input.addEventListener('input', sync);
-        input.addEventListener('change', sync);
-        sync();
-    });
-
     var formatSelect = document.querySelector('[name$="[format]"]');
     var postAsanaOption = document.getElementById('js-post-asana-option');
     var createAsana = document.getElementById('js-create-asana-task');

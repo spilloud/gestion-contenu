@@ -1,6 +1,7 @@
 /vendor/
 /var/cache/*
 /var/log/*
+/var/uploads/
 !/var/log/nginx/.gitkeep
 .env
 .env.local

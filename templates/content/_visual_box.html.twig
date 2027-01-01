@@ -1,0 +1,16 @@
+{# Visuel du contenu : aperçu, dépôt par clic, glisser ou Ctrl+V. Attend : content #}
+<div class="cv-box{{ content.visualFilename ? ' has-visual' }}" data-visual-box
+     data-upload="{{ path('app_content_visual_upload', {id: content.id}) }}"
+     data-remove="{{ path('app_content_visual_remove', {id: content.id}) }}"
+     data-token="{{ csrf_token('caption' ~ content.id) }}">
+    <button type="button" class="cv-drop" data-visual-pick aria-label="Ajouter ou changer le visuel">
+        <img data-visual-img alt="Visuel de {{ content.title }}" {% if content.visualFilename %}src="{{ path('app_content_visual', {id: content.id, v: content.visualFilename}) }}"{% endif %}>
+        <span class="cv-empty"><span class="cv-empty__icon" aria-hidden="true">🖼️</span><strong>Ajouter le visuel</strong><small>Clique, glisse une image<br>ou colle-la (Ctrl+V)</small></span>
+    </button>
+    <div class="cv-actions">
+        <button type="button" class="cv-link" data-visual-pick>Changer</button>
+        <button type="button" class="cv-link" data-visual-remove>Retirer</button>
+    </div>
+    <p class="cv-msg" data-visual-msg role="status"></p>
+    <input type="file" accept="image/*" data-visual-file hidden>
+</div>

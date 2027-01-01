@@ -343,4 +343,21 @@ class ContentRepository extends ServiceEntityRepository
     {
         return $this->findContentsForAsanaSync();
     }
+
+    /**
+     * Légendes demandées à Lucy et pas encore reçues, la plus ancienne d'abord.
+     *
+     * @return Content[]
+     */
+    public function findCaptionRequests(): array
+    {
+        return $this->createQueryBuilder('c')
+            ->leftJoin('c.client', 'cl')->addSelect('cl')
+            ->leftJoin('c.format', 'f')->addSelect('f')
+            ->andWhere('c.captionRequestedAt IS NOT NULL')
+            ->orderBy('c.captionRequestedAt', 'ASC')
+            ->setMaxResults(50)
+            ->getQuery()
+            ->getResult();
+    }
 }

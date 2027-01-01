@@ -80,7 +80,7 @@ class VideoContentType extends AbstractType
                 'help' => 'Préférez les boutons d\'avancement ; le menu sert aux corrections.',
             ])
             ->add('notes', TextareaType::class, [
-                'label' => 'Notes (interne)',
+                'label' => false,
                 'required' => false,
             ])
             ->add('videoHasSubtitles', CheckboxType::class, [
@@ -124,11 +124,15 @@ class VideoContentType extends AbstractType
                 'label' => 'Légende',
                 'required' => false,
             ])
-            ->add('videoPrompterText', TextareaType::class, [
-                'label' => 'Texte du prompteur',
+            ->add('captionBrief', TextareaType::class, [
+                'label' => 'Indications pour la légende (facultatif)',
                 'required' => false,
-                'help' => 'Le script lu au tournage. Sert à attribuer les prises et aux sous-titres automatiques.',
-                'attr' => ['rows' => 6],
+                'attr' => ['rows' => 2, 'maxlength' => 1000, 'placeholder' => 'Ex. : insister sur la date du concours, ton léger'],
+            ])
+            ->add('videoPrompterText', TextareaType::class, [
+                'label' => 'Texte de la vidéo (prompteur)',
+                'required' => false,
+                'attr' => ['rows' => 5, 'placeholder' => 'Colle ici le texte lu dans la vidéo…'],
             ]);
 
         $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event): void {

@@ -1,0 +1,75 @@
+{# Légende : éditeur, aperçu et demande à Lucy. Attend : form, content, is_video #}
+{% set has_id = content.id is not null %}
+{% set cap_state = content.captionRequestedAt ? 'pending' : (content.captionProposal ? 'proposed' : 'idle') %}
+<section id="bloc-texte" class="content-fiche__section" data-caption
+    {% if has_id %}
+         data-base="{{ path('app_content_caption_state', {id: content.id}) }}"
+         data-token="{{ csrf_token('caption' ~ content.id) }}"
+         data-state="{{ cap_state }}"
+         data-requested-at="{{ content.captionRequestedAt ? content.captionRequestedAt|date('c') }}"
+    {% endif %}>
+    <div class="content-fiche__section-head">
+        <h2>Légende</h2>
+        <span class="content-fiche__section-kicker">Réseaux sociaux</span>
+    </div>
+
+    <div class="cap-grid">
+        <div class="cap-editor">
+            <div class="cap-toolbar" role="toolbar" aria-label="Outils de légende">
+                <button type="button" class="cap-tool" data-cap-toggle="emoji" aria-expanded="false">😊 Emoji</button>
+                <button type="button" class="cap-tool" data-cap-toggle="link" aria-expanded="false">🔗 Lien</button>
+                <button type="button" class="cap-tool" data-cap-insert="#" title="Hashtag"># Hashtag</button>
+                <button type="button" class="cap-tool" data-cap-insert="@" title="Mention">@ Mention</button>
+                <button type="button" class="cap-tool" data-cap-list title="Liste à puces">• Liste</button>
+            </div>
+            <div class="cap-pop" data-cap-pop="emoji" hidden></div>
+            <div class="cap-pop cap-pop--link" data-cap-pop="link" hidden>
+                <input type="text" data-link-text placeholder="Texte avant le lien (facultatif)" aria-label="Texte avant le lien">
+                <input type="text" data-link-url placeholder="https://…" aria-label="Adresse du lien">
+                <button type="button" class="btn btn-sm" data-link-add>Insérer</button>
+            </div>
+            {{ form_widget(form.videoCaption, {attr: {rows: 11, class: 'cap-text', placeholder: 'Écris la légende ici…', 'aria-label': 'Légende'}}) }}
+            {{ form_errors(form.videoCaption) }}
+            <div class="cap-foot">
+                <span data-cap-count></span>
+                <button type="button" class="cv-link" data-cap-copy>Copier la légende</button>
+            </div>
+        </div>
+        <div class="cap-preview" aria-label="Aperçu du post">
+            <div class="cap-preview__head"><span class="cap-avatar" aria-hidden="true">{{ content.client ? content.client.name|trim|first|upper : '·' }}</span><strong>{{ content.client ? content.client.name : 'Aperçu' }}</strong></div>
+            <img data-cap-preview-img alt="" {% if has_id and content.visualFilename %}src="{{ path('app_content_visual', {id: content.id, v: content.visualFilename}) }}"{% else %}hidden{% endif %}>
+            <div class="cap-preview__text" data-cap-preview></div>
+        </div>
+    </div>
+
+    <div class="cap-lucy">
+        <div class="cap-lucy__head">
+            <strong>✨ Légende par Lucy</strong>
+            <small>Elle rédige avec les règles du client. Tu relis avant d'utiliser.</small>
+        </div>
+        {% if is_video %}{{ form_row(form.videoPrompterText) }}{% endif %}
+        {{ form_row(form.captionBrief) }}
+        {% if has_id %}
+            <div data-cap-view="idle"{{ cap_state != 'idle' ? ' hidden' }}>
+                <button type="button" class="btn" data-cap-action="demander">✨ Générer la légende avec Lucy</button>
+            </div>
+            <div data-cap-view="pending" class="cap-pending"{{ cap_state != 'pending' ? ' hidden' }}>
+                <span class="cap-spin" aria-hidden="true"></span>
+                <span data-cap-wait>Demande envoyée à Lucy. Tu peux quitter la page, sa proposition t'attendra ici.</span>
+                <button type="button" class="cv-link" data-cap-action="annuler">Annuler</button>
+            </div>
+            <div data-cap-view="proposed" class="cap-proposal"{{ cap_state != 'proposed' ? ' hidden' }}>
+                <strong>Proposition de Lucy</strong>
+                <div class="cap-proposal__text" data-cap-proposal>{{ content.captionProposal }}</div>
+                <div class="cap-proposal__actions">
+                    <button type="button" class="btn" data-cap-action="utiliser">Utiliser cette légende</button>
+                    <button type="button" class="btn btn-secondary" data-cap-action="demander">En demander une autre</button>
+                    <button type="button" class="cv-link" data-cap-action="ignorer">Ignorer</button>
+                </div>
+            </div>
+            <p class="cap-error" data-cap-error role="alert"></p>
+        {% else %}
+            <p class="cap-hint">Le bouton « Générer avec Lucy » apparaît une fois le contenu créé.</p>
+        {% endif %}
+    </div>
+</section>

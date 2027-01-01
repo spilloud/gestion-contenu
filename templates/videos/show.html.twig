@@ -37,6 +37,8 @@
         <span aria-hidden="true" style="color: var(--card-border);">·</span>
         <a href="#bloc-fichiers">Fichiers</a>
         <span aria-hidden="true" style="color: var(--card-border);">·</span>
+        <a href="#bloc-texte">Légende</a>
+        <span aria-hidden="true" style="color: var(--card-border);">·</span>
         <a href="#retours-discussion">Retours</a>
     </nav>
 
@@ -86,6 +88,8 @@
                     <span class="content-fiche__section-kicker">KDrive · SubMagic</span>
                 </div>
 
+                <div class="vf-files vf-files--visual">
+                <div>
                 {% include 'videos/_link_field.html.twig' with {
                     label: 'Rushs',
                     form_field: form.videoRushesUrl,
@@ -101,6 +105,9 @@
                     form_field: form.videoFinalUrl,
                     initial_url: content.videoFinalUrl,
                 } %}
+                </div>
+                {% include 'content/_visual_box.html.twig' %}
+                </div>
 
                 <div class="content-fiche__hidden-fields" aria-hidden="true">
                     {{ form_widget(form.videoEditUrl) }}
@@ -110,14 +117,7 @@
                 </div>
             </section>
 
-            <section id="bloc-texte" class="content-fiche__section">
-                <div class="content-fiche__section-head">
-                    <h2>Notes & légende</h2>
-                </div>
-                {{ form_row(form.notes) }}
-                {{ form_row(form.videoCaption) }}
-                {{ form_row(form.videoPrompterText) }}
-            </section>
+            {% include 'content/_caption_section.html.twig' with {is_video: true} %}
 
             <details class="content-fiche__details" id="bloc-pilotage">
                 <summary>Réglages & pilotage manuel</summary>
@@ -138,6 +138,8 @@
                     {{ form_row(form.status) }}
                 </div>
             </details>
+
+            {% include 'content/_notes_details.html.twig' %}
 
             <div class="content-fiche__save-bar">
                 {% if form.vars.submitted and not form.vars.valid %}
@@ -196,20 +198,5 @@
     </div>
 </div>
 
-<script>
-(function () {
-    document.querySelectorAll('.js-vf-link-open').forEach(function (btn) {
-        var input = document.getElementById(btn.getAttribute('data-input-id'));
-        if (!input) return;
-        function sync() {
-            var v = (input.value || '').trim();
-            btn.href = v || '#';
-            btn.hidden = !v;
-        }
-        input.addEventListener('input', sync);
-        input.addEventListener('change', sync);
-        sync();
-    });
-})();
-</script>
+{% include 'content/_caption_assets.html.twig' %}
 {% endblock %}

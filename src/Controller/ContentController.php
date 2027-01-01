@@ -14,6 +14,7 @@ use App\Repository\UserRepository;
 use App\Service\AsanaService;
 use App\Service\AsanaBidirectionalSyncService;
 use App\Service\ContentFormatHelper;
+use App\Service\ContentVisualStorage;
 use App\Service\ContentWorkflowService;
 use App\Service\ContentWorkflowViewBuilder;
 use App\Service\PostProductionAsanaTrigger;
@@ -253,9 +254,10 @@ class ContentController extends AbstractController
     }
 
     #[Route('/{id}/supprimer', name: 'app_content_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function delete(Content $content, Request $request): Response
+    public function delete(Content $content, Request $request, ContentVisualStorage $visualStorage): Response
     {
         if ($this->isCsrfTokenValid('delete'.$content->getId(), $request->request->getString('_token'))) {
+            $visualStorage->remove($content);
             $this->entityManager->remove($content);
             $this->entityManager->flush();
             $this->addFlash('success', 'Contenu supprimé.');

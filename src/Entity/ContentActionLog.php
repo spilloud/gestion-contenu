@@ -23,6 +23,7 @@ class ContentActionLog
     public const TYPE_ASANA_SYNC = 'asana_sync';
     public const TYPE_METRICOOL_APPROVED = 'metricool_approved';
     public const TYPE_PROMPTER_TEXT = 'prompter_text';
+    public const TYPE_CAPTION = 'caption';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

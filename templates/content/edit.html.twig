@@ -35,6 +35,8 @@
         <span aria-hidden="true" style="color: var(--card-border);">·</span>
         <a href="#bloc-fichiers">Fichiers</a>
         <span aria-hidden="true" style="color: var(--card-border);">·</span>
+        <a href="#bloc-texte">Légende</a>
+        <span aria-hidden="true" style="color: var(--card-border);">·</span>
         <a href="#retours-discussion">Retours</a>
     </nav>
 
@@ -93,6 +95,8 @@
                 </div>
             </details>
 
+            {% include 'content/_notes_details.html.twig' %}
+
             <div class="content-fiche__save-bar">
                 {{ form_widget(form._token) }}
                 <button type="submit" class="btn">Enregistrer les modifications</button>
@@ -140,20 +144,5 @@
     </div>
 </div>
 
-<script>
-(function () {
-    document.querySelectorAll('.js-vf-link-open').forEach(function (btn) {
-        var input = document.getElementById(btn.getAttribute('data-input-id'));
-        if (!input) return;
-        function sync() {
-            var v = (input.value || '').trim();
-            btn.href = v || '#';
-            btn.hidden = !v;
-        }
-        input.addEventListener('input', sync);
-        input.addEventListener('change', sync);
-        sync();
-    });
-})();
-</script>
+{% include 'content/_caption_assets.html.twig' %}
 {% endblock %}

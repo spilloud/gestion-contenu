@@ -1,0 +1,286 @@
+{# Styles et script : visuel, légende, liens de la fiche #}
+<style>
+    .content-fiche__form-col > form:not([hidden]) { display: grid; gap: 1.1rem; }
+    .content-fiche__form-col > form > * { min-width: 0; }
+    .vf-link-row { display: flex; gap: 0.5rem; align-items: stretch; }
+    .vf-link-field .vf-link-row input { flex: 1 1 auto; min-width: 0; width: 100%; max-width: none; margin: 0; padding: 0.65rem 0.7rem; border: 1px solid var(--input-border); border-radius: 0.5rem; background: var(--input-bg); color: var(--text); font: inherit; }
+    .vf-link-row .vf-link-open { display: inline-flex; align-items: center; justify-content: center; min-width: 7.5rem; padding: 0.65rem 1.1rem; font-size: 0.95rem; font-weight: 700; }
+    .vf-files { display: grid; gap: 1.25rem; }
+    .vf-files > div { min-width: 0; }
+    @media (min-width: 640px) { .vf-files--visual { grid-template-columns: minmax(0, 1fr) 210px; } }
+
+    .cv-drop { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; max-height: 290px; padding: 0; border: 2px dashed var(--input-border); border-radius: 12px; background: var(--surface-inset); color: var(--muted); cursor: pointer; overflow: hidden; font: inherit; }
+    .cv-drop:hover, .cv-box.is-over .cv-drop { border-color: var(--link); }
+    .cv-drop:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+    .cv-drop img { display: none; width: 100%; height: 100%; object-fit: contain; }
+    .cv-empty { display: grid; gap: 0.3rem; justify-items: center; padding: 0.75rem; text-align: center; }
+    .cv-empty__icon { font-size: 1.7rem; }
+    .cv-empty strong { color: var(--text); font-size: 0.92rem; }
+    .cv-empty small { font-size: 0.78rem; line-height: 1.4; }
+    .has-visual .cv-drop { border-style: solid; }
+    .has-visual .cv-drop img { display: block; position: absolute; inset: 0; }
+    .has-visual .cv-empty, .cv-box:not(.has-visual) .cv-actions { display: none; }
+    .cv-box.is-busy { opacity: 0.6; pointer-events: none; }
+    .cv-actions { display: flex; justify-content: center; gap: 1rem; margin-top: 0.4rem; }
+    .cv-link { padding: 0.2rem 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 0.84rem; cursor: pointer; text-decoration: underline; }
+    .cv-msg, .cap-error { margin: 0.4rem 0 0; font-size: 0.84rem; color: var(--flash-error-text); }
+    .cv-msg:empty, .cap-error:empty { display: none; }
+
+    .cap-grid { display: grid; gap: 1.1rem; }
+    .cap-editor { min-width: 0; }
+    @media (min-width: 720px) { .cap-grid { grid-template-columns: minmax(0, 1fr) 230px; } }
+    .cap-toolbar { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.45rem; border: 1px solid var(--input-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--surface-inset); }
+    .cap-tool { padding: 0.35rem 0.6rem; border: 1px solid var(--card-border); border-radius: 7px; background: var(--card-bg); color: var(--text); font: inherit; font-size: 0.84rem; cursor: pointer; }
+    .cap-tool:hover, .cap-tool[aria-expanded="true"] { border-color: var(--link); }
+    .cap-pop { display: flex; flex-wrap: wrap; gap: 0.15rem; max-height: 11.5rem; overflow-y: auto; padding: 0.5rem; border: 1px solid var(--input-border); border-bottom: 0; background: var(--card-bg); }
+    .cap-pop[hidden] { display: none; }
+    .cap-pop--link { gap: 0.5rem; align-items: center; }
+    .cap-pop--link input[type="text"] { flex: 1 1 10rem; width: auto; margin: 0; }
+    .cap-emoji { width: 2.2rem; height: 2.2rem; padding: 0; border: 0; border-radius: 7px; background: none; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+    .cap-emoji:hover, .cap-emoji:focus-visible { background: var(--surface-inset); }
+    form .cap-editor textarea.cap-text { display: block; width: 100%; max-width: none; margin: 0; padding: 0.85rem; border-radius: 0 0 10px 10px; font: inherit; font-size: 1rem; line-height: 1.55; resize: vertical; }
+    .cap-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.4rem; font-size: 0.84rem; color: var(--muted); }
+    .cap-foot .is-over { color: var(--flash-error-text); font-weight: 700; }
+    .cap-preview { align-self: start; min-width: 0; border: 1px solid var(--card-border); border-radius: 12px; background: var(--bg); overflow: hidden; font-size: 0.86rem; }
+    .cap-preview__head { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.7rem; }
+    .cap-avatar { display: grid; place-items: center; flex: 0 0 1.8rem; height: 1.8rem; border-radius: 50%; background: #5b21b6; color: #fff; font-weight: 700; }
+    .cap-preview img { display: block; width: 100%; max-height: 260px; object-fit: cover; }
+    .cap-preview img[hidden] { display: none; }
+    .cap-preview__text { max-height: 17rem; overflow-y: auto; padding: 0.7rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .cap-preview__text .is-tag { color: var(--link); }
+    .cap-preview__text.is-empty { color: var(--muted); }
+
+    .cap-lucy { margin-top: 1.2rem; padding: 1rem; border: 1px solid var(--card-border); border-radius: 12px; background: var(--surface-inset); }
+    .cap-lucy__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; margin-bottom: 0.8rem; }
+    .cap-lucy__head small, .cap-hint { color: var(--muted); font-size: 0.84rem; }
+    .cap-hint { margin: 0; }
+    form .cap-lucy textarea, form .cap-notes textarea { width: 100%; max-width: none; font: inherit; font-size: 0.94rem; resize: vertical; }
+    .cap-lucy [hidden] { display: none; }
+    .cap-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+    .cap-spin { width: 1.1rem; height: 1.1rem; border: 2px solid var(--input-border); border-top-color: var(--link); border-radius: 50%; animation: cap-spin 0.9s linear infinite; }
+    @keyframes cap-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .cap-spin { animation: none; } }
+    .cap-proposal { padding: 0.9rem; border: 1px solid var(--link); border-radius: 10px; background: var(--card-bg); }
+    .cap-proposal__text { margin: 0.6rem 0 0.9rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .cap-proposal__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .cap-notes summary { padding: 0.6rem 1.1rem; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+    .cap-notes .content-fiche__details-body { padding-top: 0.8rem; padding-bottom: 0.2rem; }
+</style>
+<script>
+(function () {
+    'use strict';
+
+    /* ---------- Liens : ouvrir, ou copier un chemin du NAS / PC (un navigateur ne peut pas l'ouvrir) ---------- */
+    document.querySelectorAll('.js-vf-link-open').forEach(function (btn) {
+        var input = document.getElementById(btn.getAttribute('data-input-id'));
+        if (!input) return;
+        function localPath(v) {
+            v = v.replace(/^https?:\/\//i, '');
+            return /^(\\\\|[a-z]:\\)/i.test(v) ? v : null;
+        }
+        function sync() {
+            var v = (input.value || '').trim();
+            btn.hidden = !v;
+            btn.textContent = localPath(v) ? 'Copier le chemin' : 'Ouvrir ↗';
+            btn.href = !v || localPath(v) ? '#' : v;
+        }
+        btn.addEventListener('click', function (e) {
+            var p = localPath((input.value || '').trim());
+            if (!p) return;
+            e.preventDefault();
+            navigator.clipboard.writeText(p).then(function () { btn.textContent = 'Copié ✓'; setTimeout(sync, 1500); });
+        });
+        input.addEventListener('input', sync);
+        input.addEventListener('change', sync);
+        sync();
+    });
+
+    function post(url, data) {
+        var body = new FormData();
+        Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+        return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(readJson);
+    }
+    function readJson(r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok || !j.ok) throw new Error(j.error || 'Action impossible. Recharge la page puis réessaie.');
+            return j;
+        });
+    }
+
+    /* ---------- Visuel ---------- */
+    var box = document.querySelector('[data-visual-box]');
+    var previewImg = document.querySelector('[data-cap-preview-img]');
+    if (box) {
+        var img = box.querySelector('[data-visual-img]');
+        var file = box.querySelector('[data-visual-file]');
+        var msg = box.querySelector('[data-visual-msg]');
+        var show = function (url) {
+            box.classList.toggle('has-visual', !!url);
+            [img, previewImg].forEach(function (el) {
+                if (!el) return;
+                if (url) el.src = url; else el.removeAttribute('src');
+            });
+            if (previewImg) previewImg.hidden = !url;
+        };
+        // Réduit l'image dans le navigateur : envoi rapide, et jamais au-dessus de la limite du serveur.
+        var shrink = function (f) {
+            return new Promise(function (resolve, reject) {
+                var url = URL.createObjectURL(f), im = new Image();
+                im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Cette image ne peut pas être lue. Essaie en JPG ou PNG.')); };
+                im.onload = function () {
+                    URL.revokeObjectURL(url);
+                    var k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+                    var c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(im.naturalWidth * k));
+                    c.height = Math.max(1, Math.round(im.naturalHeight * k));
+                    var g = c.getContext('2d');
+                    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                    g.drawImage(im, 0, 0, c.width, c.height);
+                    (function encode(q) {
+                        c.toBlob(function (b) {
+                            if (!b) return reject(new Error('Cette image ne peut pas être préparée.'));
+                            if (b.size > 900000 && q > 0.4) return encode(q - 0.15);
+                            resolve(b);
+                        }, 'image/jpeg', q);
+                    })(0.86);
+                };
+                im.src = url;
+            });
+        };
+        var send = function (f) {
+            if (!f || f.type.indexOf('image/') !== 0) { msg.textContent = 'Choisis une image (JPG, PNG…).'; return; }
+            msg.textContent = '';
+            box.classList.add('is-busy');
+            shrink(f).then(function (b) {
+                return post(box.dataset.upload, { _token: box.dataset.token, visual: new File([b], 'visuel.jpg', { type: 'image/jpeg' }) });
+            }).then(function (j) { show(j.url); }).catch(function (e) { msg.textContent = e.message; }).finally(function () { box.classList.remove('is-busy'); file.value = ''; });
+        };
+        box.querySelectorAll('[data-visual-pick]').forEach(function (b) { b.addEventListener('click', function () { file.click(); }); });
+        file.addEventListener('change', function () { if (file.files[0]) send(file.files[0]); });
+        ['dragenter', 'dragover'].forEach(function (n) { box.addEventListener(n, function (e) { e.preventDefault(); box.classList.add('is-over'); }); });
+        ['dragleave', 'drop'].forEach(function (n) { box.addEventListener(n, function (e) { e.preventDefault(); box.classList.remove('is-over'); }); });
+        box.addEventListener('drop', function (e) { if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); });
+        document.addEventListener('paste', function (e) {
+            var items = e.clipboardData ? Array.prototype.slice.call(e.clipboardData.items) : [];
+            if (items.some(function (i) { return i.type === 'text/plain'; })) return; // un texte collé reste un texte
+            var it = items.find(function (i) { return i.type.indexOf('image/') === 0; });
+            if (it) { e.preventDefault(); send(it.getAsFile()); }
+        });
+        box.querySelector('[data-visual-remove]').addEventListener('click', function () {
+            if (!confirm('Retirer ce visuel ?')) return;
+            post(box.dataset.remove, { _token: box.dataset.token }).then(function () { show(null); }).catch(function (e) { msg.textContent = e.message; });
+        });
+    }
+
+    /* ---------- Légende : éditeur et aperçu ---------- */
+    var root = document.querySelector('[data-caption]');
+    if (!root) return;
+    var q = function (s) { return root.querySelector(s); };
+    var text = q('.cap-text'), preview = q('[data-cap-preview]'), count = q('[data-cap-count]');
+    var LIMIT = 2200; // limite d'Instagram, la plus basse des réseaux utilisés
+
+    function insert(s) {
+        text.focus();
+        // execCommand garde l'annulation (Ctrl+Z), contrairement à une écriture directe.
+        if (!document.execCommand('insertText', false, s)) {
+            text.setRangeText(s, text.selectionStart, text.selectionEnd, 'end');
+            text.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }
+    function render() {
+        var v = text.value, n = Array.from(v).length;
+        count.textContent = n + ' caractères' + (n > LIMIT ? ' : trop long pour Instagram (' + LIMIT + ' max)' : '');
+        count.classList.toggle('is-over', n > LIMIT);
+        preview.textContent = '';
+        preview.classList.toggle('is-empty', !v.trim());
+        if (!v.trim()) { preview.textContent = 'La légende apparaîtra ici.'; return; }
+        v.split(/(https?:\/\/[^\s]+|[#@][\p{L}\p{N}_.]+)/u).forEach(function (part, i) {
+            if (!part) return;
+            if (i % 2 === 0) { preview.appendChild(document.createTextNode(part)); return; }
+            var el;
+            if (/^https?:/.test(part)) { el = document.createElement('a'); el.href = part; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+            else { el = document.createElement('span'); el.className = 'is-tag'; }
+            el.textContent = part;
+            preview.appendChild(el);
+        });
+    }
+    text.addEventListener('input', render);
+    render();
+
+    var emojis = '😀 😃 😄 😁 😊 😍 🥰 😎 🤩 😂 🤣 😉 😋 🤔 😮 😱 🥳 🙌 👏 👍 👎 👌 ✌️ 🤞 💪 🙏 👋 🤝 👉 👇 ☝️ 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💯 🔥 ✨ ⭐ 🌟 💫 ⚡ 💥 🎉 🎊 🎁 🏆 🥇 🎯 🚀 💡 📣 📢 🔔 📅 ⏰ ⏳ 📍 📌 📞 📧 💬 🔗 📲 💻 🎥 🎬 📸 🎙️ 🎧 🎵 ✅ ☑️ ❌ ⚠️ ❗ ❓ ➡️ ⬇️ ▶️ 🔴 🟢 🔵 🇨🇭 🗳️ 🏛️ ⚖️ 🛡️ 🤠 👨‍👩‍👧‍👦 👥 🧒 🧀 🫕 🍫 🍷 🍺 ☕ 🍽️ 🥖 🍎 🐄 🐮 🐶 🌱 🌿 🌲 🌻 🌞 🌈 ❄️ ⛄ 🎄 🎃 🏔️ ⛰️ 🏞️ 🏡 🏗️ 🚗 🔋 🔧 ⛽ 🚲 🎢 🤸 ⚽ 🏒 ⛷️ 🛷'.split(' ');
+    var pop = q('[data-cap-pop="emoji"]');
+    emojis.forEach(function (e) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'cap-emoji'; b.textContent = e;
+        b.addEventListener('click', function () { insert(e); });
+        pop.appendChild(b);
+    });
+    root.querySelectorAll('[data-cap-toggle]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            root.querySelectorAll('[data-cap-toggle]').forEach(function (o) {
+                var p = q('[data-cap-pop="' + o.dataset.capToggle + '"]');
+                p.hidden = o !== b || !p.hidden;
+                o.setAttribute('aria-expanded', String(!p.hidden));
+            });
+            if (b.dataset.capToggle === 'link' && !q('[data-cap-pop="link"]').hidden) q('[data-link-url]').focus();
+        });
+    });
+    root.querySelectorAll('[data-cap-insert]').forEach(function (b) { b.addEventListener('click', function () { insert(b.dataset.capInsert); }); });
+    q('[data-cap-list]').addEventListener('click', function () {
+        var s = text.selectionStart, sel = text.value.slice(s, text.selectionEnd);
+        if (sel) insert(sel.split('\n').map(function (l) { return l.trim() && !/^• /.test(l) ? '• ' + l : l; }).join('\n'));
+        else insert((s === 0 || text.value[s - 1] === '\n' ? '' : '\n') + '• ');
+    });
+    function addLink() {
+        var t = q('[data-link-text]'), u = q('[data-link-url]'), url = u.value.trim();
+        if (!url) { u.focus(); return; }
+        if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+        var before = text.value[text.selectionStart - 1];
+        insert((before && !/\s/.test(before) ? ' ' : '') + (t.value.trim() ? t.value.trim() + ' ' : '') + url + ' ');
+        t.value = u.value = '';
+    }
+    q('[data-link-add]').addEventListener('click', addLink);
+    q('[data-cap-pop="link"]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addLink(); } });
+    q('[data-cap-copy]').addEventListener('click', function () {
+        var b = this;
+        navigator.clipboard.writeText(text.value).then(function () { b.textContent = 'Copiée ✓'; setTimeout(function () { b.textContent = 'Copier la légende'; }, 1500); });
+    });
+
+    /* ---------- Lucy ---------- */
+    if (!root.dataset.base) return;
+    var error = q('[data-cap-error]'), timer = null, since = root.dataset.requestedAt;
+    function apply(j) {
+        since = j.requestedAt;
+        root.querySelectorAll('[data-cap-view]').forEach(function (v) { v.hidden = v.dataset.capView !== j.state; });
+        q('[data-cap-proposal]').textContent = j.proposal || '';
+        clearTimeout(timer);
+        if (j.state === 'pending') { waiting(); timer = setTimeout(poll, 8000); }
+    }
+    function waiting() {
+        if (since && Date.now() - new Date(since).getTime() > 15 * 60000) q('[data-cap-wait]').textContent = 'Lucy n\'a pas encore répondu. La demande reste en attente.';
+    }
+    function poll() {
+        if (document.hidden) { timer = setTimeout(poll, 8000); return; }
+        fetch(root.dataset.base, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(readJson).then(apply)
+            .catch(function () { timer = setTimeout(poll, 30000); });
+    }
+    root.querySelectorAll('[data-cap-action]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var a = b.dataset.capAction, data = { _token: root.dataset.token };
+            if (a === 'utiliser' && text.value.trim() && !confirm('Remplacer la légende actuelle par celle de Lucy ?')) return;
+            if (a === 'demander') {
+                data.brief = q('[name$="[captionBrief]"]').value;
+                var p = q('[name$="[videoPrompterText]"]');
+                if (p) data.prompterText = p.value;
+            }
+            error.textContent = '';
+            b.disabled = true;
+            post(root.dataset.base + '/' + a, data).then(function (j) {
+                if (a === 'utiliser') { text.value = j.caption || ''; render(); text.focus(); }
+                apply(j);
+            }).catch(function (e) { error.textContent = e.message; }).finally(function () { b.disabled = false; });
+        });
+    });
+    if (root.dataset.state === 'pending') { waiting(); timer = setTimeout(poll, 3000); }
+})();
+</script>

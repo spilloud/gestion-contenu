@@ -1,0 +1,8 @@
+{# Note interne, discrète ; ouverte seulement si elle contient quelque chose. Attend : form, content #}
+<details class="content-fiche__details cap-notes"{{ content.notes|default('')|trim ? ' open' }}>
+    <summary>Note interne</summary>
+    <div class="content-fiche__details-body">
+        {{ form_widget(form.notes, {attr: {rows: 2, 'aria-label': 'Note interne', placeholder: 'Contact, rappel… visible par l\'équipe seulement'}}) }}
+        {{ form_errors(form.notes) }}
+    </div>
+</details>

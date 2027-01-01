@@ -88,6 +88,24 @@ class Content
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $videoCaption = null;
 
+    /** De quoi parle le contenu, en une phrase : sert de base à la légende de Lucy. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $captionBrief = null;
+
+    /** Non nul = légende demandée à Lucy, pas encore reçue. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $captionRequestedAt = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $captionProposal = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $captionProposedAt = null;
+
+    /** Nom du fichier dans var/uploads/visuals. */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $visualFilename = null;
+
     /** Texte du prompteur (script lu au tournage) : aide à attribuer les prises et à générer les sous-titres. */
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $videoPrompterText = null;
@@ -379,6 +397,67 @@ class Content
     public function setVideoCaption(?string $videoCaption): static
     {
         $this->videoCaption = $videoCaption;
+
+        return $this;
+    }
+
+    public function getCaptionBrief(): ?string
+    {
+        return $this->captionBrief;
+    }
+
+    public function setCaptionBrief(?string $captionBrief): static
+    {
+        $captionBrief = trim((string) $captionBrief);
+        $this->captionBrief = $captionBrief === '' ? null : $captionBrief;
+
+        return $this;
+    }
+
+    public function getCaptionRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->captionRequestedAt;
+    }
+
+    public function setCaptionRequestedAt(?\DateTimeImmutable $captionRequestedAt): static
+    {
+        $this->captionRequestedAt = $captionRequestedAt;
+
+        return $this;
+    }
+
+    public function getCaptionProposal(): ?string
+    {
+        return $this->captionProposal;
+    }
+
+    public function setCaptionProposal(?string $captionProposal): static
+    {
+        $this->captionProposal = $captionProposal;
+
+        return $this;
+    }
+
+    public function getCaptionProposedAt(): ?\DateTimeImmutable
+    {
+        return $this->captionProposedAt;
+    }
+
+    public function setCaptionProposedAt(?\DateTimeImmutable $captionProposedAt): static
+    {
+        $this->captionProposedAt = $captionProposedAt;
+
+        return $this;
+    }
+
+    public function getVisualFilename(): ?string
+    {
+        return $this->visualFilename;
+    }
+
+    public function setVisualFilename(?string $visualFilename): static
+    {
+        $this->visualFilename = $visualFilename;
 
         return $this;
     }

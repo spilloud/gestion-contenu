@@ -40,6 +40,7 @@ class ContentActionLogRepository extends ServiceEntityRepository
                 ContentActionLog::TYPE_ASANA_SYNC,
                 ContentActionLog::TYPE_METRICOOL_APPROVED,
                 ContentActionLog::TYPE_PROMPTER_TEXT,
+                ContentActionLog::TYPE_CAPTION,
             ])
             ->orderBy('l.createdAt', 'ASC')
             ->addOrderBy('l.id', 'ASC')

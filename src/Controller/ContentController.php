@@ -14,6 +14,7 @@ use App\Repository\UserRepository;
 use App\Service\AsanaService;
 use App\Service\AsanaBidirectionalSyncService;
 use App\Service\ContentFormatHelper;
+use App\Service\CaptionRequestService;
 use App\Service\ContentVisualStorage;
 use App\Service\ContentWorkflowService;
 use App\Service\ContentWorkflowViewBuilder;
@@ -204,7 +205,7 @@ class ContentController extends AbstractController
     }
 
     #[Route('/{id}/modifier', name: 'app_content_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function edit(Content $content, Request $request): Response
+    public function edit(Content $content, Request $request, CaptionRequestService $captionRequests): Response
     {
         if ($this->isVideoContent($content)) {
             $returnTo = $this->normalizeReturnTo($request->query->getString('return_to'), $request)
@@ -223,10 +224,12 @@ class ContentController extends AbstractController
             $this->videoAssigneeResolver->applyClientTeamDefaultsForForm($content);
         }
 
+        $captionBefore = $content->getVideoCaption();
         $form = $this->createForm(ContentType::class, $content);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $captionRequests->keepUnseenTexts($content, $captionBefore, null, $request);
             $content->setUpdatedAt(new \DateTimeImmutable());
             $this->entityManager->flush();
 

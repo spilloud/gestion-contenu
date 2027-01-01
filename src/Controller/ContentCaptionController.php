@@ -57,7 +57,7 @@ class ContentCaptionController extends AbstractController
                 $content->setVideoPrompterText($text);
             }
             if (!$this->captionRequests->hasSource($content)) {
-                return $this->error('Lucy a besoin de matière : ajoute le texte de la vidéo, une phrase d\'indication ou un visuel.');
+                return $this->error('Lucy a besoin de matière : ajoute un lien vers la vidéo (puis enregistre), une phrase d\'indication ou un visuel.');
             }
             $this->captionRequests->request($content);
         } elseif ($action === 'annuler') {
@@ -126,7 +126,7 @@ class ContentCaptionController extends AbstractController
 
     private function stateResponse(Content $content): JsonResponse
     {
-        $response = new JsonResponse(['ok' => true, 'caption' => $content->getVideoCaption()] + $this->captionRequests->state($content));
+        $response = new JsonResponse(['ok' => true] + $this->captionRequests->state($content));
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;

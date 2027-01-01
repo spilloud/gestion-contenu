@@ -26,9 +26,7 @@
     .cv-msg, .cap-error { margin: 0.4rem 0 0; font-size: 0.84rem; color: var(--flash-error-text); }
     .cv-msg:empty, .cap-error:empty { display: none; }
 
-    .cap-grid { display: grid; gap: 1.1rem; }
     .cap-editor { min-width: 0; }
-    @media (min-width: 720px) { .cap-grid { grid-template-columns: minmax(0, 1fr) 230px; } }
     .cap-toolbar { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.45rem; border: 1px solid var(--input-border); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--surface-inset); }
     .cap-tool { padding: 0.35rem 0.6rem; border: 1px solid var(--card-border); border-radius: 7px; background: var(--card-bg); color: var(--text); font: inherit; font-size: 0.84rem; cursor: pointer; }
     .cap-tool:hover, .cap-tool[aria-expanded="true"] { border-color: var(--link); }
@@ -39,16 +37,9 @@
     .cap-emoji { width: 2.2rem; height: 2.2rem; padding: 0; border: 0; border-radius: 7px; background: none; font-size: 1.25rem; line-height: 1; cursor: pointer; }
     .cap-emoji:hover, .cap-emoji:focus-visible { background: var(--surface-inset); }
     form .cap-editor textarea.cap-text { display: block; width: 100%; max-width: none; margin: 0; padding: 0.85rem; border-radius: 0 0 10px 10px; font: inherit; font-size: 1rem; line-height: 1.55; resize: vertical; }
+    form .cap-editor textarea.cap-text.is-fresh { border-color: var(--link); box-shadow: 0 0 0 3px rgba(91, 33, 182, 0.25); }
     .cap-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.4rem; font-size: 0.84rem; color: var(--muted); }
     .cap-foot .is-over { color: var(--flash-error-text); font-weight: 700; }
-    .cap-preview { align-self: start; min-width: 0; border: 1px solid var(--card-border); border-radius: 12px; background: var(--bg); overflow: hidden; font-size: 0.86rem; }
-    .cap-preview__head { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.7rem; }
-    .cap-avatar { display: grid; place-items: center; flex: 0 0 1.8rem; height: 1.8rem; border-radius: 50%; background: #5b21b6; color: #fff; font-weight: 700; }
-    .cap-preview img { display: block; width: 100%; max-height: 260px; object-fit: cover; }
-    .cap-preview img[hidden] { display: none; }
-    .cap-preview__text { max-height: 17rem; overflow-y: auto; padding: 0.7rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .cap-preview__text .is-tag { color: var(--link); }
-    .cap-preview__text.is-empty { color: var(--muted); }
 
     .cap-lucy { margin-top: 1.2rem; padding: 1rem; border: 1px solid var(--card-border); border-radius: 12px; background: var(--surface-inset); }
     .cap-lucy__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; margin-bottom: 0.8rem; }
@@ -61,6 +52,7 @@
     @keyframes cap-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .cap-spin { animation: none; } }
     .cap-proposal { padding: 0.9rem; border: 1px solid var(--link); border-radius: 10px; background: var(--card-bg); }
+    .cap-proposal small { color: var(--muted); }
     .cap-proposal__text { margin: 0.6rem 0 0.9rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .cap-proposal__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
     .cap-notes summary { padding: 0.6rem 1.1rem; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
@@ -109,18 +101,13 @@
 
     /* ---------- Visuel ---------- */
     var box = document.querySelector('[data-visual-box]');
-    var previewImg = document.querySelector('[data-cap-preview-img]');
     if (box) {
         var img = box.querySelector('[data-visual-img]');
         var file = box.querySelector('[data-visual-file]');
         var msg = box.querySelector('[data-visual-msg]');
         var show = function (url) {
             box.classList.toggle('has-visual', !!url);
-            [img, previewImg].forEach(function (el) {
-                if (!el) return;
-                if (url) el.src = url; else el.removeAttribute('src');
-            });
-            if (previewImg) previewImg.hidden = !url;
+            if (url) img.src = url; else img.removeAttribute('src');
         };
         // Réduit l'image dans le navigateur : envoi rapide, et jamais au-dessus de la limite du serveur.
         var shrink = function (f) {
@@ -172,11 +159,11 @@
         });
     }
 
-    /* ---------- Légende : éditeur et aperçu ---------- */
+    /* ---------- Légende : éditeur ---------- */
     var root = document.querySelector('[data-caption]');
     if (!root) return;
     var q = function (s) { return root.querySelector(s); };
-    var text = q('.cap-text'), preview = q('[data-cap-preview]'), count = q('[data-cap-count]');
+    var text = q('.cap-text'), count = q('[data-cap-count]');
     var LIMIT = 2200; // limite d'Instagram, la plus basse des réseaux utilisés
 
     function insert(s) {
@@ -191,18 +178,6 @@
         var v = text.value, n = Array.from(v).length;
         count.textContent = n + ' caractères' + (n > LIMIT ? ' : trop long pour Instagram (' + LIMIT + ' max)' : '');
         count.classList.toggle('is-over', n > LIMIT);
-        preview.textContent = '';
-        preview.classList.toggle('is-empty', !v.trim());
-        if (!v.trim()) { preview.textContent = 'La légende apparaîtra ici.'; return; }
-        v.split(/(https?:\/\/[^\s]+|[#@][\p{L}\p{N}_.]+)/u).forEach(function (part, i) {
-            if (!part) return;
-            if (i % 2 === 0) { preview.appendChild(document.createTextNode(part)); return; }
-            var el;
-            if (/^https?:/.test(part)) { el = document.createElement('a'); el.href = part; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
-            else { el = document.createElement('span'); el.className = 'is-tag'; }
-            el.textContent = part;
-            preview.appendChild(el);
-        });
     }
     text.addEventListener('input', render);
     render();
@@ -248,39 +223,81 @@
 
     /* ---------- Lucy ---------- */
     if (!root.dataset.base) return;
-    var error = q('[data-cap-error]'), timer = null, since = root.dataset.requestedAt;
+    var error = q('[data-cap-error]'), timer = null, since = root.dataset.requestedAt, replaceFrom = null;
+    var script = q('[name$="[videoPrompterText]"]');
+    var norm = function (s) { return (s || '').replace(/\r\n/g, '\n').trim(); };
+
+    // Affiche un texte reçu si le champ n'a pas été modifié depuis ; sinon laisse la saisie en place.
+    function receive(field, name, value) {
+        var seen = q('[data-seen="' + name + '"]');
+        if (!field || norm(value) === norm(seen.value)) return true;
+        if (norm(field.value) !== norm(seen.value) && norm(field.value) !== '') return false;
+        field.value = value || '';
+        seen.value = value || '';
+        if (field === text) { render(); text.classList.add('is-fresh'); setTimeout(function () { text.classList.remove('is-fresh'); }, 2500); }
+        return true;
+    }
     function apply(j) {
         since = j.requestedAt;
-        root.querySelectorAll('[data-cap-view]').forEach(function (v) { v.hidden = v.dataset.capView !== j.state; });
-        q('[data-cap-proposal]').textContent = j.proposal || '';
+        receive(script, 'prompter', j.prompterText);
+        var shown = receive(text, 'caption', j.caption);
+        var state = j.state, proposal = j.proposal;
+        // Lucy a rempli une légende vide côté serveur pendant qu'une autre était tapée ici.
+        if (!shown && state === 'idle') { state = 'proposed'; proposal = j.caption; root.dataset.local = '1'; }
+        root.querySelectorAll('[data-cap-view]').forEach(function (v) { v.hidden = v.dataset.capView !== state; });
+        q('[data-cap-proposal]').textContent = proposal || '';
+        error.textContent = j.error ? 'Lucy n’a pas pu rédiger : ' + j.error : '';
         clearTimeout(timer);
-        if (j.state === 'pending') { waiting(); timer = setTimeout(poll, 8000); }
+        if (state === 'pending') { waiting(j.needsTranscript); timer = setTimeout(poll, 8000); }
+        // Remplacement accepté au moment de la demande, et rien tapé depuis : la légende arrive directement.
+        if (state === 'proposed' && replaceFrom !== null && norm(text.value) === replaceFrom) { replaceFrom = null; run('utiliser'); }
     }
-    function waiting() {
-        if (since && Date.now() - new Date(since).getTime() > 15 * 60000) q('[data-cap-wait]').textContent = 'Lucy n\'a pas encore répondu. La demande reste en attente.';
+    function waiting(transcript) {
+        var late = since && Date.now() - new Date(since).getTime() > 15 * 60000;
+        q('[data-cap-wait]').textContent = late
+            ? 'Lucy n’a pas encore répondu. La demande reste en attente.'
+            : (transcript ? 'Lucy transcrit la vidéo, puis rédige la légende.' : 'Lucy rédige la légende.') + ' Tu peux quitter la page.';
     }
     function poll() {
         if (document.hidden) { timer = setTimeout(poll, 8000); return; }
         fetch(root.dataset.base, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(readJson).then(apply)
             .catch(function () { timer = setTimeout(poll, 30000); });
     }
+    function run(action, btn) {
+        if (root.dataset.local && action !== 'demander') {
+            var mine = q('[data-cap-proposal]').textContent;
+            delete root.dataset.local;
+            if (action === 'utiliser') { text.value = mine; q('[data-seen="caption"]').value = mine; render(); }
+            root.querySelectorAll('[data-cap-view]').forEach(function (v) { v.hidden = v.dataset.capView !== 'idle'; });
+            return;
+        }
+        var data = { _token: root.dataset.token };
+        if (action === 'demander') {
+            delete root.dataset.local;
+            data.brief = q('[name$="[captionBrief]"]').value;
+            if (script) data.prompterText = script.value;
+        }
+        error.textContent = '';
+        if (btn) btn.disabled = true;
+        post(root.dataset.base + '/' + action, data).then(function (j) {
+            if (action === 'demander' && script) q('[data-seen="prompter"]').value = script.value;
+            if (action === 'utiliser') { text.value = q('[data-seen="caption"]').value = j.caption || ''; render(); }
+            apply(j);
+        }).catch(function (e) { error.textContent = e.message; }).finally(function () { if (btn) btn.disabled = false; });
+    }
     root.querySelectorAll('[data-cap-action]').forEach(function (b) {
         b.addEventListener('click', function () {
-            var a = b.dataset.capAction, data = { _token: root.dataset.token };
-            if (a === 'utiliser' && text.value.trim() && !confirm('Remplacer la légende actuelle par celle de Lucy ?')) return;
+            var a = b.dataset.capAction;
             if (a === 'demander') {
-                data.brief = q('[name$="[captionBrief]"]').value;
-                var p = q('[name$="[videoPrompterText]"]');
-                if (p) data.prompterText = p.value;
+                replaceFrom = null;
+                if (text.value.trim()) {
+                    if (!confirm('Lucy va remplacer la légende actuelle. Continuer ?')) return;
+                    replaceFrom = norm(text.value);
+                }
             }
-            error.textContent = '';
-            b.disabled = true;
-            post(root.dataset.base + '/' + a, data).then(function (j) {
-                if (a === 'utiliser') { text.value = j.caption || ''; render(); text.focus(); }
-                apply(j);
-            }).catch(function (e) { error.textContent = e.message; }).finally(function () { b.disabled = false; });
+            run(a, b);
         });
     });
-    if (root.dataset.state === 'pending') { waiting(); timer = setTimeout(poll, 3000); }
+    if (root.dataset.state === 'pending') { timer = setTimeout(poll, 3000); }
 })();
 </script>

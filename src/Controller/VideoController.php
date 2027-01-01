@@ -13,6 +13,7 @@ use App\Repository\FormatRepository;
 use App\Repository\StatusRepository;
 use App\Repository\UserRepository;
 use App\Service\AsanaBidirectionalSyncService;
+use App\Service\CaptionRequestService;
 use App\Service\ContentFormatHelper;
 use App\Service\ContentWorkflowViewBuilder;
 use App\Service\SubtitlesReviewAsanaTrigger;
@@ -172,7 +173,7 @@ class VideoController extends AbstractController
     }
 
     #[Route('/fiche/{id}', name: 'app_video_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function show(Content $content, Request $request, ContentWorkflowService $contentWorkflowService): Response
+    public function show(Content $content, Request $request, ContentWorkflowService $contentWorkflowService, CaptionRequestService $captionRequests): Response
     {
         // Accepte aussi les formats "vidéo-like" (ex: carrousel/carousel).
         if (!$this->contentFormatHelper->isVideoContent($content)) {
@@ -192,10 +193,13 @@ class VideoController extends AbstractController
         }
 
         $statusBefore = $content->getStatus()?->getId();
+        $captionBefore = $content->getVideoCaption();
+        $prompterBefore = $content->getVideoPrompterText();
         $form = $this->createForm(VideoContentType::class, $content);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $captionRequests->keepUnseenTexts($content, $captionBefore, $prompterBefore, $request);
             $content->setUpdatedAt(new \DateTimeImmutable());
             $this->entityManager->flush();
 

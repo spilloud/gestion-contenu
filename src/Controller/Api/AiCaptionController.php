@@ -18,7 +18,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * Légendes demandées depuis la fiche. Lucy lit la file (jeton de lecture), rédige avec
- * les règles du client qu'elle détient, puis dépose une proposition (jeton d'écriture).
+ * les règles du client qu'elle détient, puis dépose la légende (jeton d'écriture).
  */
 #[Route('/api/ai')]
 class AiCaptionController extends AbstractController
@@ -43,6 +43,32 @@ class AiCaptionController extends AbstractController
         $rows = array_map(fn (Content $c): array => $this->serialize($c), $this->contentRepository->findCaptionRequests());
 
         return new JsonResponse(['count' => count($rows), 'requests' => $rows]);
+    }
+
+    /** Vidéos sans texte dont un lien permet de tirer le transcript, les plus abouties d'abord. */
+    #[Route('/transcript-queue', name: 'app_api_ai_transcript_queue', methods: ['GET'])]
+    public function transcriptQueue(Request $request): JsonResponse
+    {
+        if ($response = $this->aiApiAccessChecker->validate($request)) {
+            return $response;
+        }
+
+        $rows = [];
+        foreach ($this->contentRepository->findVideosWithoutText() as $c) {
+            if (!$this->captionRequests->needsTranscript($c)) {
+                continue;
+            }
+            $rows[] = [
+                'id' => $c->getId(),
+                'title' => $c->getTitle(),
+                'client' => ['id' => $c->getClient()?->getId(), 'name' => $c->getClient()?->getName()],
+                'status' => $c->getStatus()?->getName(),
+                'scheduledDate' => $c->getScheduledDate()?->format('Y-m-d'),
+                'source' => $this->captionRequests->transcriptSource($c),
+            ];
+        }
+
+        return new JsonResponse(['count' => count($rows), 'videos' => $rows]);
     }
 
     #[Route('/contents/{id}/visual', name: 'app_api_ai_visual', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -70,9 +96,10 @@ class AiCaptionController extends AbstractController
         } catch (\JsonException) {
             return $this->error(422, 'Corps JSON invalide.');
         }
+        $failure = is_array($data) && is_string($data['error'] ?? null) ? mb_substr(trim($data['error']), 0, 400) : '';
         $caption = is_array($data) && is_string($data['caption'] ?? null) ? trim(str_replace("\r\n", "\n", $data['caption'])) : '';
-        if ($caption === '' || mb_strlen($caption) > CaptionRequestService::MAX_CAPTION_LENGTH) {
-            return $this->error(422, sprintf('caption : texte brut obligatoire (%d caractères max).', CaptionRequestService::MAX_CAPTION_LENGTH));
+        if (($caption === '') === ($failure === '') || mb_strlen($caption) > CaptionRequestService::MAX_CAPTION_LENGTH) {
+            return $this->error(422, sprintf('caption : texte brut (%d caractères max), ou error : motif si la légende est impossible.', CaptionRequestService::MAX_CAPTION_LENGTH));
         }
         $dryRun = $data['dryRun'] ?? false;
         if (!is_bool($dryRun)) {
@@ -88,7 +115,9 @@ class AiCaptionController extends AbstractController
         }
 
         if (!$dryRun) {
-            $this->captionRequests->propose($content, $caption, self::ACTOR);
+            $failure !== ''
+                ? $this->captionRequests->fail($content, $failure, self::ACTOR)
+                : $this->captionRequests->propose($content, $caption, self::ACTOR);
         }
 
         return new JsonResponse([
@@ -121,6 +150,8 @@ class AiCaptionController extends AbstractController
             'visualUrl' => $this->visualStorage->path($c) !== null
                 ? $this->generateUrl('app_api_ai_visual', ['id' => $c->getId()], UrlGeneratorInterface::ABSOLUTE_URL)
                 : null,
+            'needsTranscript' => $this->captionRequests->needsTranscript($c),
+            'source' => $this->captionRequests->transcriptSource($c),
             'submagicUrl' => $c->getVideoSubmagicUrl(),
             'networks' => array_keys(array_filter($settings['networks'])),
             // Ajoutés à la publication : à ne pas répéter dans la légende.

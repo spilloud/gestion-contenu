@@ -360,4 +360,28 @@ class ContentRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * Vidéos non publiées, prévues depuis moins de 30 jours ou à venir, sans texte.
+     *
+     * @return Content[]
+     */
+    public function findVideosWithoutText(): array
+    {
+        return $this->createQueryBuilder('c')
+            ->leftJoin('c.client', 'cl')->addSelect('cl')
+            ->innerJoin('c.format', 'f')->addSelect('f')
+            ->innerJoin('c.status', 's')->addSelect('s')
+            ->andWhere('LOWER(f.name) IN (:videoNames)')
+            ->andWhere('s.name != :published')
+            ->andWhere('c.videoPrompterText IS NULL')
+            ->andWhere('c.scheduledDate >= :since')
+            ->setParameter('videoNames', ['vidéo', 'video'])
+            ->setParameter('published', 'Publiée')
+            ->setParameter('since', new \DateTimeImmutable('-30 days'))
+            ->orderBy('s.sortOrder', 'DESC')
+            ->addOrderBy('c.scheduledDate', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

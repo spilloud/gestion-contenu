@@ -13,7 +13,7 @@
         <span class="content-fiche__section-kicker">Réseaux sociaux</span>
     </div>
 
-    <div class="cap-grid">
+    <div>
         <div class="cap-editor">
             <div class="cap-toolbar" role="toolbar" aria-label="Outils de légende">
                 <button type="button" class="cap-tool" data-cap-toggle="emoji" aria-expanded="false">😊 Emoji</button>
@@ -35,17 +35,19 @@
                 <button type="button" class="cv-link" data-cap-copy>Copier la légende</button>
             </div>
         </div>
-        <div class="cap-preview" aria-label="Aperçu du post">
-            <div class="cap-preview__head"><span class="cap-avatar" aria-hidden="true">{{ content.client ? content.client.name|trim|first|upper : '·' }}</span><strong>{{ content.client ? content.client.name : 'Aperçu' }}</strong></div>
-            <img data-cap-preview-img alt="" {% if has_id and content.visualFilename %}src="{{ path('app_content_visual', {id: content.id, v: content.visualFilename}) }}"{% else %}hidden{% endif %}>
-            <div class="cap-preview__text" data-cap-preview></div>
-        </div>
     </div>
+
+    {# Textes connus de la page : évite qu'un enregistrement efface ce que Lucy a déposé entre-temps #}
+    {% if has_id %}
+        {% set seen = app.request.request.all('_seen') %}
+        <input type="hidden" name="_seen[caption]" data-seen="caption" value="{{ seen.caption ?? content.videoCaption }}">
+        {% if is_video %}<input type="hidden" name="_seen[prompter]" data-seen="prompter" value="{{ seen.prompter ?? content.videoPrompterText }}">{% endif %}
+    {% endif %}
 
     <div class="cap-lucy">
         <div class="cap-lucy__head">
             <strong>✨ Légende par Lucy</strong>
-            <small>Elle rédige avec les règles du client. Tu relis avant d'utiliser.</small>
+            <small>Elle rédige avec les règles du client{{ is_video ? ', à partir du texte de la vidéo' }}. À relire avant de publier.</small>
         </div>
         {% if is_video %}{{ form_row(form.videoPrompterText) }}{% endif %}
         {{ form_row(form.captionBrief) }}
@@ -55,19 +57,19 @@
             </div>
             <div data-cap-view="pending" class="cap-pending"{{ cap_state != 'pending' ? ' hidden' }}>
                 <span class="cap-spin" aria-hidden="true"></span>
-                <span data-cap-wait>Demande envoyée à Lucy. Tu peux quitter la page, sa proposition t'attendra ici.</span>
+                <span data-cap-wait>{{ is_video and not content.videoPrompterText ? 'Lucy transcrit la vidéo, puis rédige la légende.' : 'Lucy rédige la légende.' }} Tu peux quitter la page.</span>
                 <button type="button" class="cv-link" data-cap-action="annuler">Annuler</button>
             </div>
             <div data-cap-view="proposed" class="cap-proposal"{{ cap_state != 'proposed' ? ' hidden' }}>
-                <strong>Proposition de Lucy</strong>
+                <strong>Proposition de Lucy</strong> <small>Le champ contient déjà une légende, elle n'a pas été remplacée.</small>
                 <div class="cap-proposal__text" data-cap-proposal>{{ content.captionProposal }}</div>
                 <div class="cap-proposal__actions">
-                    <button type="button" class="btn" data-cap-action="utiliser">Utiliser cette légende</button>
+                    <button type="button" class="btn" data-cap-action="utiliser">Remplacer par celle-ci</button>
                     <button type="button" class="btn btn-secondary" data-cap-action="demander">En demander une autre</button>
                     <button type="button" class="cv-link" data-cap-action="ignorer">Ignorer</button>
                 </div>
             </div>
-            <p class="cap-error" data-cap-error role="alert"></p>
+            <p class="cap-error" data-cap-error role="alert">{{ content.captionError ? 'Lucy n’a pas pu rédiger : ' ~ content.captionError }}</p>
         {% else %}
             <p class="cap-hint">Le bouton « Générer avec Lucy » apparaît une fois le contenu créé.</p>
         {% endif %}

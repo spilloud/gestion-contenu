@@ -54,6 +54,11 @@ class AiPrompterController extends AbstractController
         if (!is_bool($dryRun)) {
             return $this->error(422, 'dryRun : true ou false.');
         }
+        // Pour un transcript automatique : ne jamais remplacer un texte déjà présent.
+        $onlyIfEmpty = $data['onlyIfEmpty'] ?? false;
+        if (!is_bool($onlyIfEmpty)) {
+            return $this->error(422, 'onlyIfEmpty : true ou false.');
+        }
 
         $content = $this->contentRepository->find($id);
         if (!$content instanceof Content) {
@@ -67,6 +72,9 @@ class AiPrompterController extends AbstractController
         // Même normalisation que Content::setVideoPrompterText (trim, vide => null).
         $after = $text === null ? null : (trim($text) === '' ? null : trim($text));
         $changed = $before !== $after;
+        if ($onlyIfEmpty && $before !== null) {
+            return $this->error(409, 'Cette vidéo a déjà un texte : rien n\'a été modifié.');
+        }
 
         if (!$dryRun && $changed) {
             $content->setVideoPrompterText($after);

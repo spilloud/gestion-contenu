@@ -102,6 +102,10 @@ class Content
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $captionProposedAt = null;
 
+    /** Pourquoi Lucy n'a pas pu rédiger (effacé à la demande suivante). */
+    #[ORM\Column(length: 500, nullable: true)]
+    private ?string $captionError = null;
+
     /** Nom du fichier dans var/uploads/visuals. */
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $visualFilename = null;
@@ -446,6 +450,18 @@ class Content
     public function setCaptionProposedAt(?\DateTimeImmutable $captionProposedAt): static
     {
         $this->captionProposedAt = $captionProposedAt;
+
+        return $this;
+    }
+
+    public function getCaptionError(): ?string
+    {
+        return $this->captionError;
+    }
+
+    public function setCaptionError(?string $captionError): static
+    {
+        $this->captionError = $captionError;
 
         return $this;
     }

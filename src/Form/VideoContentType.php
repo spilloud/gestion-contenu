@@ -130,9 +130,9 @@ class VideoContentType extends AbstractType
                 'attr' => ['rows' => 2, 'maxlength' => 1000, 'placeholder' => 'Ex. : insister sur la date du concours, ton léger'],
             ])
             ->add('videoPrompterText', TextareaType::class, [
-                'label' => 'Texte de la vidéo (prompteur)',
+                'label' => 'Texte de la vidéo (transcript ou prompteur)',
                 'required' => false,
-                'attr' => ['rows' => 5, 'placeholder' => 'Colle ici le texte lu dans la vidéo…'],
+                'attr' => ['rows' => 5, 'placeholder' => 'Rempli par Lucy à partir de la vidéo, ou colle le texte ici…'],
             ]);
 
         $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event): void {

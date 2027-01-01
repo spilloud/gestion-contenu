@@ -51,6 +51,7 @@ class VideoController extends AbstractController
         $clientIds = $request->query->all('clients') ?: null;
         $statusIds = $request->query->all('statuses') ?: null;
         $editorIds = $request->query->all('editors') ?: null;
+        $onlyLate = $request->query->getBoolean('retard');
         [$sort, $dir] = $this->resolveListSort($request);
 
         $qb = $this->contentRepository->createQueryBuilder('c')
@@ -79,8 +80,12 @@ class VideoController extends AbstractController
             $qb->andWhere('c.videoEditor IN (:editorIds)')
                 ->setParameter('editorIds', $editorIds);
         }
+        if ($onlyLate) {
+            $this->contentRepository->restrictToLate($qb);
+        }
 
         return $this->render('videos/index.html.twig', [
+            'onlyLate' => $onlyLate,
             'videoFormat' => $videoFormat,
             'contents' => $qb->getQuery()->getResult(),
             'clients' => $this->clientRepository->findAllOrderedByClientName(),
@@ -167,7 +172,7 @@ class VideoController extends AbstractController
     }
 
     #[Route('/fiche/{id}', name: 'app_video_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function show(Content $content, Request $request): Response
+    public function show(Content $content, Request $request, ContentWorkflowService $contentWorkflowService): Response
     {
         // Accepte aussi les formats "vidéo-like" (ex: carrousel/carousel).
         if (!$this->contentFormatHelper->isVideoContent($content)) {
@@ -186,6 +191,7 @@ class VideoController extends AbstractController
             }
         }
 
+        $statusBefore = $content->getStatus()?->getId();
         $form = $this->createForm(VideoContentType::class, $content);
         $form->handleRequest($request);
 
@@ -194,6 +200,10 @@ class VideoController extends AbstractController
             $this->entityManager->flush();
 
             $this->subtitlesReviewAsanaTrigger->ensureWhenStatusIsSubtitlesReview($content);
+            if ($content->getStatus()?->getId() !== $statusBefore) {
+                $contentWorkflowService->reopenVideoTaskForCurrentStage($content);
+                $this->entityManager->flush();
+            }
 
             $this->addFlash('success', 'Vidéo enregistrée.');
 

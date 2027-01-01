@@ -100,6 +100,8 @@ final class AsanaBidirectionalSyncService
 
         foreach ($this->contentRepository->findContentsForAsanaSync() as $content) {
             try {
+                // La boucle dure plusieurs minutes : on relit le statut, quelqu'un a pu le changer entre-temps.
+                $this->entityManager->refresh($content);
                 if ($this->syncContent($content, false)) {
                     ++$updated;
                 } else {

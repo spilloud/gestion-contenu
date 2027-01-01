@@ -225,6 +225,7 @@ final class ContentWorkflowService
     {
         if (!$this->formatHelper->isVideoContent($content)) {
             $this->completePostProductionAsanaIfNeeded($content, $from, $to);
+            $this->reopenPostProductionAsanaIfStepBack($content, $from, $to);
 
             return;
         }
@@ -253,7 +254,72 @@ final class ContentWorkflowService
         $this->subtitlesReviewAsanaTrigger->ensureWhenStatusIsSubtitlesReview($content);
         $this->logAsanaSideEffect($content, $subtitlesGidBefore, $content->getAsanaSubtitlesTaskGid(), 'subtitles');
 
+        $this->reopenVideoTaskForCurrentStage($content, $actorLabel);
+
         $this->entityManager->flush();
+    }
+
+    /**
+     * La tâche Asana de l'étape où arrive la vidéo doit être ouverte : si elle est restée cochée,
+     * la synchro (15 min) y verrait une étape terminée et ferait ré-avancer la vidéo aussitôt.
+     */
+    public function reopenVideoTaskForCurrentStage(Content $content, ?string $actorLabel = null): void
+    {
+        [$gid, $label] = match ($content->getStatus()?->getName()) {
+            'Montage à faire' => [$content->getAsanaTaskGid(), 'Tâche Asana montage rouverte'],
+            'Sous-titres à valider' => [$content->getAsanaSubtitlesTaskGid(), 'Tâche Asana relecture CM rouverte'],
+            default => [null, ''],
+        };
+
+        $this->reopenAsanaTaskIfCompleted($content, $gid, $label, $actorLabel);
+    }
+
+    /**
+     * Posts : uniquement en cas de recul. En avançant, la tâche cochée fait volontairement
+     * passer « Brouillon (idée) » puis « En préparation ».
+     */
+    private function reopenPostProductionAsanaIfStepBack(Content $content, string $from, string $to): void
+    {
+        if (!in_array($to, ['Brouillon (idée)', 'En préparation'], true)) {
+            return;
+        }
+
+        $order = ContentWorkflowRegistry::STANDARD_ORDER;
+        $fromIndex = array_search($from, $order, true);
+        if ($fromIndex === false || $fromIndex <= array_search($to, $order, true)) {
+            return;
+        }
+
+        $this->reopenAsanaTaskIfCompleted($content, $content->getAsanaTaskGid(), 'Tâche Asana création post rouverte');
+        $this->entityManager->flush();
+    }
+
+    private function reopenAsanaTaskIfCompleted(Content $content, ?string $gid, string $label, ?string $actorLabel = null): void
+    {
+        $gid = trim((string) $gid);
+        if ($gid === '' || !$this->asanaService->isEnabled()) {
+            return;
+        }
+
+        $task = $this->asanaService->fetchTask($gid);
+        if ($task === null || empty($task['completed'])) {
+            return;
+        }
+
+        $reopened = $this->asanaService->reopenTask($gid);
+        $statusName = $content->getStatus()?->getName() ?? '—';
+        $actor = $actorLabel ?? $this->journalFormatter->formatActor($this->currentUser());
+        if ($reopened) {
+            $this->asanaService->addCommentToTask($gid, "Tâche rouverte : contenu revenu en « $statusName » (via Gestion des contenus).");
+        }
+
+        $this->persistLog(
+            $content,
+            ContentActionLog::TYPE_ASANA_SYNC,
+            $reopened ? $label : 'Tâche Asana à rouvrir à la main',
+            ($reopened ? '' : "Asana n'a pas répondu : décochez la tâche, sinon le contenu ré-avancera.\n")
+                ."Étape : $statusName\nPar : $actor",
+        );
     }
 
     private function completePostProductionAsanaIfNeeded(Content $content, string $from, string $to): void

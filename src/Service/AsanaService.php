@@ -912,6 +912,17 @@ class AsanaService
      */
     public function completeTask(string $taskGid): bool
     {
+        return $this->setTaskCompleted($taskGid, true);
+    }
+
+    /** Décoche une tâche (contenu revenu à une étape antérieure). */
+    public function reopenTask(string $taskGid): bool
+    {
+        return $this->setTaskCompleted($taskGid, false);
+    }
+
+    private function setTaskCompleted(string $taskGid, bool $completed): bool
+    {
         if (!$this->isEnabled()) {
             return false;
         }
@@ -920,6 +931,7 @@ class AsanaService
             return false;
         }
 
+        unset($this->taskFetchCache[$taskGid]);
         $token = trim((string) getenv('ASANA_ACCESS_TOKEN'));
 
         try {
@@ -930,7 +942,7 @@ class AsanaService
                 ],
                 'json' => [
                     'data' => [
-                        'completed' => true,
+                        'completed' => $completed,
                     ],
                 ],
             ]);

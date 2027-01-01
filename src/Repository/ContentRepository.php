@@ -5,7 +5,9 @@ namespace App\Repository;
 use App\Entity\Campaign;
 use App\Entity\Client;
 use App\Entity\Content;
+use App\Entity\Status;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -299,6 +301,18 @@ class ContentRepository extends ServiceEntityRepository
     public function findVideosWithAsanaLinksForClient(Client $client): array
     {
         return $this->findContentsWithAsanaLinksForClient($client);
+    }
+
+    /**
+     * En retard = date de publication passée et pas encore programmé ni publié (alias « c »).
+     */
+    public function restrictToLate(QueryBuilder $qb): QueryBuilder
+    {
+        return $qb
+            ->andWhere('c.scheduledDate < :lateBefore')
+            ->andWhere('c.status NOT IN (SELECT lateStatus.id FROM '.Status::class.' lateStatus WHERE lateStatus.name IN (:lateDone))')
+            ->setParameter('lateBefore', new \DateTimeImmutable('today'))
+            ->setParameter('lateDone', ['Programmée', 'Publiée']);
     }
 
     /**

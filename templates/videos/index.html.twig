@@ -19,6 +19,13 @@
     {% endif %}
 </div>
 
+{% if onlyLate|default(false) %}
+    <p style="padding: 0.6rem 0.9rem; border-radius: 10px; background: var(--flash-error-bg); color: var(--flash-error-text); border: 1px solid var(--flash-error-border); max-width: 1100px;">
+        <strong>Vidéos en retard uniquement ({{ contents|length }})</strong> — date passée, pas encore programmées ni publiées.
+        <a href="{{ path('app_videos_index') }}" style="color: inherit;">Voir toutes les vidéos</a>
+    </p>
+{% endif %}
+
 <form method="get" style="display:grid; gap: 0.8rem; margin-bottom: 1rem; max-width: 1100px;">
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.8rem;">
         <div>

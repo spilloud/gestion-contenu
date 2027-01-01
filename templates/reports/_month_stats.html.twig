@@ -1,0 +1,95 @@
+{# Statistiques du mois (anciennement sur le dashboard). Attend « stats » (ContentStatsService::currentMonth). #}
+<style>
+    .stats-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+    .stats-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 1rem; }
+    .stats-card .label { color: var(--muted); font-size: 0.86rem; }
+    .stats-card .value { font-size: 1.7rem; font-weight: 700; }
+    .stats-card .trend { color: var(--muted); font-size: 0.78rem; }
+    .stats-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+    .stats-charts h3 { margin: 0 0 0.8rem; font-size: 1rem; }
+    .stats-charts .box { height: 260px; }
+</style>
+<h2 style="margin-top: 2rem;">Statistiques du mois</h2>
+<div class="stats-kpis">
+    <div class="stats-card">
+        <div class="label">Contenus prévus</div>
+        <div class="value">{{ stats.planned }}</div>
+        {% if stats.trendPercent is not null %}<div class="trend">{{ stats.trendPercent >= 0 ? '+' : '' }}{{ stats.trendPercent }} % vs mois dernier</div>{% endif %}
+    </div>
+    <div class="stats-card"><div class="label">Contenus publiés</div><div class="value">{{ stats.published }}</div></div>
+    <div class="stats-card"><div class="label">Taux de réalisation</div><div class="value">{{ stats.completionRate }} %</div></div>
+</div>
+<div class="stats-charts">
+    <section class="stats-card"><h3>Production hebdomadaire</h3><div class="box"><canvas id="weeklyChart"></canvas></div></section>
+    <section class="stats-card"><h3>Répartition des statuts</h3><div class="box"><canvas id="statusChart"></canvas></div></section>
+    <section class="stats-card"><h3>Top clients du mois</h3><div class="box"><canvas id="topClientsChart"></canvas></div></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    (function () {
+        var weeklyLabels = {{ stats.weeklyLabels|json_encode|raw }};
+        var weeklyPlanned = {{ stats.weeklyPlanned|json_encode|raw }};
+        var weeklyPublished = {{ stats.weeklyPublished|json_encode|raw }};
+        var weeklyOverdue = {{ stats.weeklyOverdue|json_encode|raw }};
+        var statusLabels = {{ stats.statusLabels|json_encode|raw }};
+        var statusValues = {{ stats.statusValues|json_encode|raw }};
+        var statusColors = {{ stats.statusColors|json_encode|raw }};
+        var topClientLabels = {{ stats.topClientLabels|json_encode|raw }};
+        var topClientValues = {{ stats.topClientValues|json_encode|raw }};
+
+        var weeklyEl = document.getElementById('weeklyChart');
+        if (weeklyEl) {
+            new Chart(weeklyEl, {
+                type: 'bar',
+                data: {
+                    labels: weeklyLabels,
+                    datasets: [
+                        { label: 'Prévu', data: weeklyPlanned, backgroundColor: '#5b21b6' },
+                        { label: 'Publié', data: weeklyPublished, backgroundColor: '#16a34a' },
+                        { label: 'En retard', data: weeklyOverdue, backgroundColor: '#dc2626' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        var statusEl = document.getElementById('statusChart');
+        if (statusEl) {
+            new Chart(statusEl, {
+                type: 'doughnut',
+                data: {
+                    labels: statusLabels,
+                    datasets: [{ data: statusValues, backgroundColor: statusColors }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        var topClientsEl = document.getElementById('topClientsChart');
+        if (topClientsEl) {
+            new Chart(topClientsEl, {
+                type: 'bar',
+                data: {
+                    labels: topClientLabels,
+                    datasets: [{ label: 'Posts', data: topClientValues, backgroundColor: '#0ea5e9' }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+    })();
+</script>

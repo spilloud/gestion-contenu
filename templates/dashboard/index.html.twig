@@ -2,509 +2,142 @@
 
 {% block title %}Dashboard{% endblock %}
 
+{% macro plural(n, one, many) %}{{ n }} {{ n > 1 ? many : one }}{% endmacro %}
+{% macro icon(paths) %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths|raw }}</svg>{% endmacro %}
+
 {% block body %}
+{% import _self as txt %}
 <style>
-    .dashboard-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 1rem;
-        margin-bottom: 1rem;
-        flex-wrap: wrap;
-    }
-    .dashboard-subtitle {
-        margin: 0.25rem 0 0;
-        color: var(--muted);
-    }
-    .header-actions {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-    }
-    .header-actions .btn {
-        font-size: 0.82rem;
-    }
-    .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(160px, 1fr));
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-    .kpi-card {
-        background: linear-gradient(145deg, var(--card-bg), var(--surface-inset));
-        border: 1px solid var(--card-border);
-        border-radius: 12px;
-        padding: 1rem;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-    }
-    body.theme-dark .kpi-card {
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    }
-    .kpi-card .label {
-        color: var(--muted);
-        font-size: 0.86rem;
-        margin-bottom: 0.4rem;
-    }
-    .kpi-card .value {
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: var(--text);
-    }
-    .kpi-trend {
-        font-size: 0.78rem;
-        margin-top: 0.3rem;
-        color: var(--muted);
-    }
-    .kpi-trend.up { color: #15803d; }
-    .kpi-trend.down { color: #b91c1c; }
-    body.theme-dark .kpi-trend.up { color: #4ade80; }
-    body.theme-dark .kpi-trend.down { color: #f87171; }
-    .shortcut-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 0.8rem;
-        margin-bottom: 1rem;
-    }
-    .shortcut {
-        display: block;
-        background: linear-gradient(135deg, #5b21b6, #7c3aed);
-        color: #fff;
-        text-decoration: none;
-        padding: 0.9rem 1rem;
-        border-radius: 12px;
-        font-size: 0.93rem;
-        font-weight: 600;
-        box-shadow: 0 10px 22px rgba(76, 29, 149, 0.28);
-    }
-    .shortcut:hover { filter: brightness(1.06); }
-    .dashboard-main {
-        display: grid;
-        grid-template-columns: 2fr 1fr;
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-    .panel {
+    .home { max-width: 1280px; }
+    /* Les liens du site utilisent --link / --link-hover : on les redéfinit ici plutôt que de surcharger. */
+    .home-todos { --link: var(--text); --link-hover: var(--text); }
+    .home-bricks { --link: #fff; --link-hover: #fff; }
+    .brick-clients { --link-hover: #4c1d95; }
+    .home-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+    .home-head h1 { margin: 0; }
+
+    .home-todos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.8rem; margin-bottom: 1.4rem; }
+    .home-todo {
+        display: flex; align-items: center; gap: 0.8rem;
         background: var(--card-bg);
-        border: 1px solid var(--card-border);
-        border-radius: 12px;
-        padding: 1rem;
+        border: 1px solid var(--card-border); border-left: 5px solid var(--tone);
+        border-radius: 12px; padding: 0.75rem 0.9rem; text-decoration: none;
     }
-    .panel h2 {
-        margin: 0 0 0.8rem;
-        font-size: 1rem;
+    .home-todo:hover { border-color: var(--tone); }
+    .home-todo__count { font-size: 1.7rem; font-weight: 700; line-height: 1; min-width: 2.1rem; }
+    .home-todo__label { display: block; font-weight: 600; font-size: 0.9rem; }
+    .home-todo__scope { display: block; color: var(--muted); font-size: 0.78rem; }
+    .home-todo--empty .home-todo__count { color: var(--muted); }
+    .tone-orange { --tone: #ea580c; } .tone-violet { --tone: #7c3aed; } .tone-blue { --tone: #2563eb; }
+    .tone-green { --tone: #16a34a; } .tone-red { --tone: #dc2626; }
+
+    .home-bricks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(165px, auto); gap: 1rem; }
+    .brick {
+        position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 0.8rem;
+        border-radius: 18px; padding: 1.2rem; color: #fff; background: var(--brick);
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
-    .chart-box {
-        height: 280px;
+    .brick:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22); }
+    .brick svg { width: 44px; height: 44px; }
+    .brick__title { text-decoration: none; font-size: 1.25rem; font-weight: 700; display: block; }
+    .brick__title::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+    .brick__title:focus-visible { outline: none; }
+    .brick__title:focus-visible::after { outline: 3px solid var(--text); outline-offset: 3px; }
+    .brick__info { display: block; font-size: 0.9rem; margin-top: 0.2rem; color: rgba(255, 255, 255, 0.92); }
+    .brick--clients { grid-column: span 2; grid-row: span 2; --brick: linear-gradient(145deg, #4c1d95, #7c3aed); }
+    .brick--clients svg { width: 64px; height: 64px; }
+    .brick--clients .brick__title { font-size: 1.9rem; }
+    .brick--videos { --brick: #1d4ed8; } .brick--calendar { --brick: #0f766e; }
+    .brick--derush { --brick: #c2410c; } .brick--posts { --brick: #be185d; }
+    .brick--small { --brick: #334155; }
+    .brick--small svg { width: 34px; height: 34px; }
+    .brick--small .brick__title { font-size: 1.08rem; }
+    .brick-clients { display: flex; flex-wrap: wrap; gap: 0.5rem; position: relative; z-index: 1; }
+    .brick-clients a {
+        background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.35);
+        padding: 0.42rem 0.8rem; border-radius: 999px; text-decoration: none; font-size: 0.88rem; font-weight: 600;
     }
-    .chart-box-small {
-        height: 220px;
-        margin-bottom: 0.8rem;
-    }
-    .priority-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1rem;
-    }
-    .priority-list {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: 0.45rem;
-    }
-    .priority-list li {
-        border: 1px solid var(--card-border);
-        border-radius: 10px;
-        padding: 0.5rem;
-        background: var(--surface-inset);
-        font-size: 0.84rem;
-        color: var(--text);
-    }
-    .priority-list li strong {
-        color: var(--text);
-    }
-    .priority-list em {
-        color: var(--muted);
-        font-style: italic;
-    }
-    .priority-empty {
-        color: var(--muted);
-        font-size: 0.85rem;
-    }
-    @media (max-width: 1200px) {
-        .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .dashboard-main { grid-template-columns: 1fr; }
-        .priority-grid { grid-template-columns: 1fr; }
-    }
-    .todo-columns {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-    .todo-columns .panel h2 {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-    }
-    .pill-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 28px;
-        padding: 0.2rem 0.55rem;
-        border-radius: 999px;
-        font-size: 0.78rem;
-        font-weight: 700;
-        background: rgba(91, 33, 182, 0.12);
-        color: #5b21b6;
-        border: 1px solid rgba(91, 33, 182, 0.25);
-    }
-    body.theme-dark .pill-count {
-        background: rgba(167, 139, 250, 0.16);
-        color: #c4b5fd;
-        border-color: rgba(167, 139, 250, 0.25);
-    }
-    .todo-columns--editor { grid-template-columns: 1fr; max-width: 520px; }
-    .dashboard-welcome {
-        background: linear-gradient(135deg, rgba(91, 33, 182, 0.1), rgba(14, 165, 233, 0.07));
-        border: 1px solid var(--card-border);
-        border-radius: 14px;
-        padding: 1rem 1.15rem;
-        margin-bottom: 1rem;
-    }
-    .dashboard-welcome__role {
-        font-size: 0.78rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #5b21b6;
-    }
-    body.theme-dark .dashboard-welcome__role { color: #c4b5fd; }
-    .dashboard-clients {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        margin-top: 0.65rem;
-    }
-    .dashboard-clients a {
-        padding: 0.25rem 0.65rem;
-        border-radius: 999px;
-        background: var(--card-bg);
-        border: 1px solid var(--card-border);
-        color: var(--text);
-        text-decoration: none;
-        font-size: 0.82rem;
-    }
-    .dashboard-clients a:hover { border-color: #7c3aed; }
-    .dashboard-section-title {
-        font-size: 0.88rem;
-        color: var(--muted);
-        margin: 0 0 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-    }
-    @media (max-width: 1200px) {
-        .todo-columns { grid-template-columns: 1fr; }
-    }
+    .brick-clients a:hover { background: #fff; }
+    @media (max-width: 1050px) { .home-bricks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .home-bricks { grid-auto-rows: auto; } .brick--small { grid-column: span 2; } .brick { min-height: 130px; } }
+    @media (prefers-reduced-motion: reduce) { .brick { transition: none; } .brick:hover { transform: none; } }
 </style>
 
-<div class="dashboard-header">
-    <div>
-        <h1 style="margin-bottom: 0;">Bonjour{% if userDisplayName %}, {{ userDisplayName }}{% endif %}</h1>
-        <p class="dashboard-subtitle">Votre espace de travail — priorités puis statistiques</p>
+<div class="home">
+    <div class="home-head">
+        <h1>Bonjour {{ userDisplayName|split(' ')|first }}</h1>
+        <a href="{{ path('app_content_new') }}" class="btn">+ Nouveau contenu</a>
     </div>
-    <div class="header-actions">
-        {% if dashboardProfile.showPostPriorities %}
-        <a href="{{ path('app_content_new') }}" class="btn">+ Nouveau post</a>
-        {% endif %}
-        {% if dashboardProfile.showVideoMontage or dashboardProfile.showVideoProd %}
-        <a href="{{ path('app_derush_index') }}" class="btn">+ Dérush vidéo</a>
-        {% endif %}
-        <a href="{{ path('app_calendar') }}" class="btn">Calendrier</a>
-        <a href="{{ path('app_clients_table') }}" class="btn">Clients</a>
-    </div>
-</div>
 
-<div class="dashboard-welcome">
-    <div class="dashboard-welcome__role">{{ dashboardProfile.label }}</div>
-    {% if managedClients is not empty %}
-        <p style="margin: 0.35rem 0 0; font-size: 0.9rem;">Clients gérés :</p>
-        <div class="dashboard-clients">
-            {% for client in managedClients %}
-                <a href="{{ path('app_client_show', {id: client.id}) }}">{{ client.name }}</a>
-            {% endfor %}
-        </div>
-    {% elseif dashboardProfile.showAdminShortcuts %}
-        <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--muted);">Vue globale — tous les clients</p>
-    {% else %}
-        <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--muted);">Aucun client assigné pour le moment.</p>
-    {% endif %}
-</div>
+    <nav class="home-todos" aria-label="À faire">
+        {% for todo in todos %}
+            <a href="{{ todo.url }}" class="home-todo tone-{{ todo.tone }}{{ todo.count == 0 ? ' home-todo--empty' }}">
+                <span class="home-todo__count">{{ todo.count }}</span>
+                <span>
+                    <span class="home-todo__label">{{ todo.label }}</span>
+                    <span class="home-todo__scope">{{ todo.scope }}</span>
+                </span>
+            </a>
+        {% endfor %}
+    </nav>
 
-{% if dashboardProfile.showVideoMontage or dashboardProfile.showVideoProd %}
-<div class="todo-columns{% if dashboardProfile.showVideoMontage and not dashboardProfile.showVideoProd %} todo-columns--editor{% endif %}">
-    {% if dashboardProfile.showVideoMontage %}
-    <section class="panel">
-        <h2>Montages à faire <span class="pill-count">{{ montagesAFaire|length }}</span></h2>
-        {% if montagesAFaire is empty %}
-            <p class="priority-empty">Rien à faire pour le moment.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in montagesAFaire %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> · {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <span class="badge-mini">{{ item.videoEditor ? item.videoEditor.name : 'Monteur —' }}</span>
-                        <a href="{{ path('app_video_show', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Ouvrir</a>
-                    </li>
+    <nav class="home-bricks" aria-label="Menus">
+        <div class="brick brick--clients">
+            {{ txt.icon('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>') }}
+            <div class="brick-clients">
+                {% for client in quickClients %}
+                    <a href="{{ path('app_client_show', {id: client.id}) }}">{{ client.name }}</a>
                 {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-    {% endif %}
-
-    {% if dashboardProfile.showVideoProd %}
-    <section class="panel">
-        <h2>À valider (CM) <span class="pill-count">{{ montagesAControler|length }}</span></h2>
-        {% if montagesAControler is empty %}
-            <p class="priority-empty">Rien à contrôler pour le moment.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in montagesAControler %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> · {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <span class="badge-mini">{{ item.videoEditor ? item.videoEditor.name : 'Monteur —' }}</span>
-                        <a href="{{ path('app_video_show', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Ouvrir</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-
-    <section class="panel">
-        <h2>Sous-titres à relire <span class="pill-count">{{ soustitresARelire|length }}</span></h2>
-        {% if soustitresARelire is empty %}
-            <p class="priority-empty">Aucun sous-titre à relire.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in soustitresARelire %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> · {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <span class="badge-mini">{{ item.videoEditor ? item.videoEditor.name : 'Monteur —' }}</span>
-                        <a href="{{ path('app_video_show', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Ouvrir</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-
-    <section class="panel">
-        <h2>Validation client <span class="pill-count">{{ videosAValiderClient|length }}</span></h2>
-        {% if videosAValiderClient is empty %}
-            <p class="priority-empty">Aucune vidéo en attente côté client.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in videosAValiderClient %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> · {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <span class="badge-mini">{{ item.videoEditor ? item.videoEditor.name : 'Monteur —' }}</span>
-                        <a href="{{ path('app_video_show', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Ouvrir</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-    {% endif %}
-</div>
-{% endif %}
-
-{% if dashboardProfile.showAdminShortcuts %}
-<div class="shortcut-grid">
-    {% if is_granted('ROLE_ADMIN') %}
-        <a href="{{ path('app_admin_user_index') }}" class="shortcut">Utilisateurs</a>
-        <a href="{{ path('app_admin_client_index') }}" class="shortcut">Admin Clients</a>
-    {% endif %}
-    <a href="{{ path('app_admin_status_format_index') }}" class="shortcut">Statuts et formats</a>
-</div>
-{% endif %}
-
-<p class="dashboard-section-title">Statistiques</p>
-<div class="kpi-grid">
-    <div class="kpi-card">
-        <div class="label">Posts prévus ce mois</div>
-        <div class="value">{{ postsThisMonth }}</div>
-        {% if volumeTrendPercent is not null %}
-            <div class="kpi-trend {{ volumeTrendPercent >= 0 ? 'up' : 'down' }}">
-                {{ volumeTrendPercent >= 0 ? '+' : '' }}{{ volumeTrendPercent }}% vs mois dernier
             </div>
-        {% endif %}
-    </div>
-    <div class="kpi-card">
-        <div class="label">Posts publiés ce mois</div>
-        <div class="value">{{ publishedThisMonth }}</div>
-    </div>
-    <div class="kpi-card">
-        <div class="label">Taux de réalisation</div>
-        <div class="value">{{ completionRate }}%</div>
-    </div>
-    <div class="kpi-card">
-        <div class="label">Posts en retard</div>
-        <div class="value">{{ overdueCount }}</div>
-    </div>
-    <div class="kpi-card">
-        <div class="label">Charge 7 jours</div>
-        <div class="value">{{ upcomingWeekCount }}</div>
-    </div>
-</div>
-
-<div class="dashboard-main">
-    <section class="panel">
-        <h2>Production hebdomadaire</h2>
-        <div class="chart-box">
-            <canvas id="weeklyChart"></canvas>
+            <div>
+                <a class="brick__title" href="{{ path('app_clients_table') }}">Clients</a>
+                <span class="brick__info">Voir les {{ clientCount }} clients</span>
+            </div>
         </div>
-    </section>
-    <section class="panel">
-        <h2>Répartition des statuts</h2>
-        <div class="chart-box-small">
-            <canvas id="statusChart"></canvas>
+        <div class="brick brick--videos">
+            {{ txt.icon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>') }}
+            <div>
+                <a class="brick__title" href="{{ path('app_videos_index') }}">Vidéos</a>
+                <span class="brick__info">{{ videosInProgress }} en cours</span>
+            </div>
         </div>
-        <h2>Top clients du mois</h2>
-        <div class="chart-box-small" style="height: 200px;">
-            <canvas id="topClientsChart"></canvas>
+        <div class="brick brick--calendar">
+            {{ txt.icon('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>') }}
+            <div>
+                <a class="brick__title" href="{{ path('app_calendar') }}">Calendrier</a>
+                <span class="brick__info">{{ txt.plural(nextWeekCount, 'contenu', 'contenus') }} dans les 7 jours</span>
+            </div>
         </div>
-    </section>
+        <div class="brick brick--derush">
+            {{ txt.icon('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>') }}
+            <div>
+                <a class="brick__title" href="{{ path('app_derush_index') }}">Dérush</a>
+                <span class="brick__info">Créer les vidéos d’un tournage</span>
+            </div>
+        </div>
+        <div class="brick brick--posts">
+            {{ txt.icon('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>') }}
+            <div>
+                <a class="brick__title" href="{{ path('app_contents_index') }}">Posts</a>
+                <span class="brick__info">{{ postsToValidate }} à valider</span>
+            </div>
+        </div>
+        <div class="brick brick--small">
+            {{ txt.icon('<path d="M3 5h12M3 12h18M3 19h9"/>') }}
+            <div><a class="brick__title" href="{{ path('app_editor_planning') }}">Planning monteurs</a></div>
+        </div>
+        <div class="brick brick--small">
+            {{ txt.icon('<path d="m23 7-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>') }}
+            <div><a class="brick__title" href="{{ path('app_shooting_request_index') }}">Demandes de tournage</a></div>
+        </div>
+        <div class="brick brick--small">
+            {{ txt.icon('<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>') }}
+            <div><a class="brick__title" href="{{ path('app_calendar_events_index') }}">Événements</a></div>
+        </div>
+        <div class="brick brick--small">
+            {{ txt.icon('<path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/>') }}
+            <div><a class="brick__title" href="{{ path('app_reports_index') }}">Rapports et statistiques</a></div>
+        </div>
+    </nav>
 </div>
-
-{% if dashboardProfile.showPostPriorities %}
-<div class="priority-grid">
-    <section class="panel">
-        <h2>A traiter aujourd'hui</h2>
-        {% if todayItems is empty %}
-            <p class="priority-empty">Aucun post planifié aujourd'hui.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in todayItems %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> - {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <a href="{{ path('app_content_edit', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Ouvrir</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-
-    <section class="panel">
-        <h2>Retards prioritaires</h2>
-        {% if overdueItems is empty %}
-            <p class="priority-empty">Aucun retard.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in overdueItems %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> - {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <a href="{{ path('app_content_edit', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Corriger</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-
-    <section class="panel">
-        <h2>A venir (7 jours)</h2>
-        {% if upcomingItems is empty %}
-            <p class="priority-empty">Aucun post prévu sur 7 jours.</p>
-        {% else %}
-            <ul class="priority-list">
-                {% for item in upcomingItems %}
-                    <li>
-                        <strong>{{ item.title }}</strong><br>
-                        <em>{{ item.client.name }}</em> - {{ item.scheduledDate|date('d/m/Y') }}<br>
-                        <a href="{{ path('app_content_edit', {id: item.id, return_to: app.request.uri}) }}" class="badge-mini">Préparer</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-    </section>
-</div>
-{% endif %}
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    (function () {
-        var weeklyLabels = {{ weeklyLabels|json_encode|raw }};
-        var weeklyPlanned = {{ weeklyPlanned|json_encode|raw }};
-        var weeklyPublished = {{ weeklyPublished|json_encode|raw }};
-        var weeklyOverdue = {{ weeklyOverdue|json_encode|raw }};
-        var statusLabels = {{ statusLabels|json_encode|raw }};
-        var statusValues = {{ statusValues|json_encode|raw }};
-        var statusColors = {{ statusColors|json_encode|raw }};
-        var topClientLabels = {{ topClientLabels|json_encode|raw }};
-        var topClientValues = {{ topClientValues|json_encode|raw }};
-
-        var weeklyEl = document.getElementById('weeklyChart');
-        if (weeklyEl) {
-            new Chart(weeklyEl, {
-                type: 'bar',
-                data: {
-                    labels: weeklyLabels,
-                    datasets: [
-                        { label: 'Prévu', data: weeklyPlanned, backgroundColor: '#5b21b6' },
-                        { label: 'Publié', data: weeklyPublished, backgroundColor: '#16a34a' },
-                        { label: 'En retard', data: weeklyOverdue, backgroundColor: '#dc2626' }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom' } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
-            });
-        }
-
-        var statusEl = document.getElementById('statusChart');
-        if (statusEl) {
-            new Chart(statusEl, {
-                type: 'doughnut',
-                data: {
-                    labels: statusLabels,
-                    datasets: [{ data: statusValues, backgroundColor: statusColors }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom' } }
-                }
-            });
-        }
-
-        var topClientsEl = document.getElementById('topClientsChart');
-        if (topClientsEl) {
-            new Chart(topClientsEl, {
-                type: 'bar',
-                data: {
-                    labels: topClientLabels,
-                    datasets: [{ label: 'Posts', data: topClientValues, backgroundColor: '#0ea5e9' }]
-                },
-                options: {
-                    indexAxis: 'y',
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
-            });
-        }
-    })();
-</script>
 {% endblock %}

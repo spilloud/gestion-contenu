@@ -7,6 +7,7 @@ use App\Repository\ClientRepository;
 use App\Repository\ContentRepository;
 use App\Repository\FormatRepository;
 use App\Repository\StatusRepository;
+use App\Service\ContentStatsService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,10 +27,11 @@ class ReportsController extends AbstractController
     }
 
     #[Route('', name: 'app_reports_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(ContentStatsService $contentStats): Response
     {
         return $this->render('reports/index.html.twig', [
             'clients' => $this->clientRepository->findAllOrderedByClientName(),
+            'stats' => $contentStats->currentMonth(),
         ]);
     }
 

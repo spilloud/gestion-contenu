@@ -195,11 +195,12 @@ class VideoController extends AbstractController
         $statusBefore = $content->getStatus()?->getId();
         $captionBefore = $content->getVideoCaption();
         $prompterBefore = $content->getVideoPrompterText();
+        $submagicBefore = $content->getVideoSubmagicUrl();
         $form = $this->createForm(VideoContentType::class, $content);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $captionRequests->keepUnseenTexts($content, $captionBefore, $prompterBefore, $request);
+            $captionRequests->keepUnseenTexts($content, $captionBefore, $prompterBefore, $submagicBefore, $request);
             $content->setUpdatedAt(new \DateTimeImmutable());
             $this->entityManager->flush();
 

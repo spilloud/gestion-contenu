@@ -24,6 +24,7 @@ class ContentActionLog
     public const TYPE_METRICOOL_APPROVED = 'metricool_approved';
     public const TYPE_PROMPTER_TEXT = 'prompter_text';
     public const TYPE_CAPTION = 'caption';
+    public const TYPE_SUBTITLES_LINK = 'subtitles_link';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

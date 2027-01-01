@@ -229,7 +229,7 @@ class ContentController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $captionRequests->keepUnseenTexts($content, $captionBefore, null, $request);
+            $captionRequests->keepUnseenTexts($content, $captionBefore, null, null, $request);
             $content->setUpdatedAt(new \DateTimeImmutable());
             $this->entityManager->flush();
 

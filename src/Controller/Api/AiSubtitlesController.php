@@ -3,10 +3,12 @@
 namespace App\Controller\Api;
 
 use App\Entity\Content;
+use App\Entity\ContentActionLog;
 use App\Repository\ContentRepository;
 use App\Service\AiApiAccessChecker;
 use App\Service\ContentWorkflowService;
 use App\Service\DerushService;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -17,6 +19,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Écriture Lucy : sous-titres automatiques prêts (jeton d'écriture).
  * Pose le lien SubMagic et passe « Sous-titres à faire » → « Sous-titres à valider »
  * par le même circuit que le bouton de la fiche (journal + tâche Asana « Relecture de sous-titres »).
+ * Si l'équipe a déjà mis la vidéo en « Sous-titres à valider », pose seulement le lien manquant.
  */
 #[Route('/api/ai')]
 class AiSubtitlesController extends AbstractController
@@ -30,6 +33,7 @@ class AiSubtitlesController extends AbstractController
         private readonly ContentRepository $contentRepository,
         private readonly DerushService $derushService,
         private readonly ContentWorkflowService $contentWorkflowService,
+        private readonly EntityManagerInterface $entityManager,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -75,10 +79,14 @@ class AiSubtitlesController extends AbstractController
         $previousUrl = $content->getVideoSubmagicUrl();
         $hadUrl = $previousUrl !== null && trim($previousUrl) !== '';
 
-        if ($previousStatus !== self::FROM_STATUS) {
+        $linkOnly = $previousStatus === self::TO_STATUS && !$hadUrl;
+
+        if ($previousStatus !== self::FROM_STATUS && !$linkOnly) {
             return new JsonResponse([
                 'ok' => false,
-                'error' => sprintf('La vidéo n\'est pas en « %s » (statut actuel : « %s ») : rien n\'a été modifié.', self::FROM_STATUS, $previousStatus ?? '—'),
+                'error' => $previousStatus === self::TO_STATUS
+                    ? 'La vidéo a déjà un lien SubMagic : rien n\'a été modifié.'
+                    : sprintf('La vidéo n\'est ni en « %s » ni en « %s » (statut actuel : « %s ») : rien n\'a été modifié.', self::FROM_STATUS, self::TO_STATUS, $previousStatus ?? '—'),
                 'id' => $content->getId(),
                 'title' => $content->getTitle(),
                 'previousStatus' => $previousStatus,
@@ -86,7 +94,19 @@ class AiSubtitlesController extends AbstractController
             ], 409);
         }
 
-        if (!$dryRun) {
+        if (!$dryRun && $linkOnly) {
+            $content->setVideoSubmagicUrl($url);
+            $content->setVideoHasSubtitles(true);
+            $content->setUpdatedAt(new \DateTimeImmutable());
+            $this->contentWorkflowService->logFieldChange(
+                $content,
+                ContentActionLog::TYPE_SUBTITLES_LINK,
+                'Lien SubMagic ajouté',
+                'Par : '.self::ACTOR,
+                false,
+            );
+            $this->entityManager->flush();
+        } elseif (!$dryRun) {
             $content->setVideoSubmagicUrl($url);
             $result = $this->contentWorkflowService->applyTransition($content, 'subtitles_ready', false, null, self::ACTOR);
             if (!$result['ok']) {
@@ -107,6 +127,7 @@ class AiSubtitlesController extends AbstractController
             'client' => ['id' => $content->getClient()?->getId(), 'name' => $content->getClient()?->getName()],
             'hadUrl' => $hadUrl,
             'urlChanged' => $previousUrl !== $url,
+            'linkOnly' => $linkOnly,
             'previousStatus' => $previousStatus,
             'status' => $dryRun ? $previousStatus : $content->getStatus()?->getName(),
             'asanaSubtitlesTaskGid' => $content->getAsanaSubtitlesTaskGid(),

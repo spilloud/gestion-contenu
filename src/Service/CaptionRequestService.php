@@ -97,10 +97,10 @@ final class CaptionRequestService
     }
 
     /**
-     * Un texte déposé par Lucy pendant que la fiche était ouverte ne doit pas être effacé
+     * Un texte ou un lien déposé par Lucy pendant que la fiche était ouverte ne doit pas être effacé
      * par l'enregistrement d'une page qui ne l'avait pas encore affiché.
      */
-    public function keepUnseenTexts(Content $content, ?string $captionBefore, ?string $prompterBefore, Request $request): void
+    public function keepUnseenTexts(Content $content, ?string $captionBefore, ?string $prompterBefore, ?string $submagicBefore, Request $request): void
     {
         $same = static fn (?string $a, ?string $b): bool => trim(str_replace("\r\n", "\n", (string) $a)) === trim(str_replace("\r\n", "\n", (string) $b));
         $seen = $request->request->all('_seen');
@@ -110,6 +110,9 @@ final class CaptionRequestService
         }
         if (isset($seen['prompter']) && $same($content->getVideoPrompterText(), $seen['prompter']) && !$same($prompterBefore, $seen['prompter'])) {
             $content->setVideoPrompterText($prompterBefore);
+        }
+        if (isset($seen['submagic']) && $same($content->getVideoSubmagicUrl(), $seen['submagic']) && !$same($submagicBefore, $seen['submagic'])) {
+            $content->setVideoSubmagicUrl($submagicBefore);
         }
     }
 

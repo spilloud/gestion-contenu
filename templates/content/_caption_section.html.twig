@@ -41,7 +41,8 @@
     {% if has_id %}
         {% set seen = app.request.request.all('_seen') %}
         <input type="hidden" name="_seen[caption]" data-seen="caption" value="{{ seen.caption ?? content.videoCaption }}">
-        {% if is_video %}<input type="hidden" name="_seen[prompter]" data-seen="prompter" value="{{ seen.prompter ?? content.videoPrompterText }}">{% endif %}
+        {% if is_video %}<input type="hidden" name="_seen[prompter]" data-seen="prompter" value="{{ seen.prompter ?? content.videoPrompterText }}">
+        <input type="hidden" name="_seen[submagic]" value="{{ seen.submagic ?? content.videoSubmagicUrl }}">{% endif %}
     {% endif %}
 
     <div class="cap-lucy">

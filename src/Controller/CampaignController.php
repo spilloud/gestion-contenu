@@ -12,6 +12,7 @@ use App\Repository\CampaignCategoryRepository;
 use App\Repository\CampaignRepository;
 use App\Repository\ContentRepository;
 use App\Service\ContentFormatHelper;
+use App\Service\PublicationDateMover;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -286,7 +287,7 @@ class CampaignController extends AbstractController
     }
 
     #[Route('/contenu/{contentId}/deplacer', name: 'app_client_campaign_move', requirements: ['contentId' => '\d+'], methods: ['POST'])]
-    public function move(Client $client, int $contentId, Request $request): JsonResponse
+    public function move(Client $client, int $contentId, Request $request, PublicationDateMover $dateMover): JsonResponse
     {
         $this->denyUnlessCanManage();
 
@@ -306,6 +307,7 @@ class CampaignController extends AbstractController
             return new JsonResponse(['ok' => false, 'error' => 'Date manquante.'], 400);
         }
 
+        $oldPublication = $content->getScheduledDate();
         try {
             $content->setScheduledDate(new \DateTime($dateStr));
         } catch (\Throwable) {
@@ -326,7 +328,14 @@ class CampaignController extends AbstractController
         }
 
         $content->setUpdatedAt(new \DateTimeImmutable());
+        $dateMover->followPublication($content, $oldPublication, $content->getAsanaMontageDueOn());
         $this->entityManager->flush();
+
+        // La page se recharge après le déplacement : le message s'affiche à ce moment-là.
+        if ($notice = $dateMover->messageFor($content)) {
+            $this->entityManager->flush();
+            $this->addFlash($notice['warning'] ? 'error' : 'success', $notice['text']);
+        }
 
         return new JsonResponse([
             'ok' => true,

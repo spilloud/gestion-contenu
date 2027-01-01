@@ -50,6 +50,28 @@ class ContentActionLogRepository extends ServiceEntityRepository
     }
 
     /**
+     * Déplacements de dates, du plus récent au plus ancien.
+     *
+     * @return ContentActionLog[]
+     */
+    public function findDateMoves(\DateTimeImmutable $since, ?int $contentId, int $limit): array
+    {
+        $qb = $this->createQueryBuilder('l')
+            ->innerJoin('l.content', 'c')->addSelect('c')
+            ->leftJoin('c.client', 'cl')->addSelect('cl')
+            ->leftJoin('l.user', 'u')->addSelect('u')
+            ->andWhere('l.actionType = :type')->setParameter('type', ContentActionLog::TYPE_DATE_MOVED)
+            ->andWhere('l.createdAt >= :since')->setParameter('since', $since)
+            ->orderBy('l.createdAt', 'DESC')->addOrderBy('l.id', 'DESC')
+            ->setMaxResults($limit);
+        if ($contentId !== null) {
+            $qb->andWhere('c.id = :contentId')->setParameter('contentId', $contentId);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
      * Statut précédent d'après le journal (gère les branches avec/sans sous-titres).
      */
     public function resolvePreviousStatusName(Content $content): ?string

@@ -11,7 +11,11 @@ framework:
         cookie_secure: true
         cookie_httponly: true
         cookie_samesite: lax
-        cookie_domain: 'contenu.osmose-marketing.ch'
+        # Préfixe __Host- : le navigateur garantit un seul cookie de ce nom. Avec PHPSESSID, un ancien
+        # cookie pouvait passer avant le bon et bloquer la connexion jusqu'à vider le cache.
+        name: '__Host-contenu_session'
+        cookie_path: '/'
+        cookie_domain: null
         cookie_lifetime: 1209600
         gc_maxlifetime: 1209600
         save_path: '/tmp'
@@ -20,8 +24,8 @@ framework:
 when@dev:
     framework:
         session:
+            name: contenu_session
             cookie_secure: auto
-            cookie_domain: null
 
 when@test:
     framework:

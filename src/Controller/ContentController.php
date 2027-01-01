@@ -19,6 +19,7 @@ use App\Service\ContentVisualStorage;
 use App\Service\ContentWorkflowService;
 use App\Service\ContentWorkflowViewBuilder;
 use App\Service\PostProductionAsanaTrigger;
+use App\Service\PublicationDateMover;
 use App\Service\SubtitlesReviewAsanaTrigger;
 use App\Service\VideoAssigneeResolver;
 use App\Service\VideoMontageAsanaTrigger;
@@ -205,7 +206,7 @@ class ContentController extends AbstractController
     }
 
     #[Route('/{id}/modifier', name: 'app_content_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function edit(Content $content, Request $request, CaptionRequestService $captionRequests): Response
+    public function edit(Content $content, Request $request, CaptionRequestService $captionRequests, PublicationDateMover $dateMover): Response
     {
         if ($this->isVideoContent($content)) {
             $returnTo = $this->normalizeReturnTo($request->query->getString('return_to'), $request)
@@ -225,15 +226,22 @@ class ContentController extends AbstractController
         }
 
         $captionBefore = $content->getVideoCaption();
+        $publicationBefore = $content->getScheduledDate();
+        $dueBefore = $content->getAsanaMontageDueOn();
         $form = $this->createForm(ContentType::class, $content);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
             $captionRequests->keepUnseenTexts($content, $captionBefore, null, null, $request);
             $content->setUpdatedAt(new \DateTimeImmutable());
+            $dateMover->followPublication($content, $publicationBefore, $dueBefore);
             $this->entityManager->flush();
 
             $this->addFlash('success', 'Contenu modifié.');
+            if ($notice = $dateMover->messageFor($content)) {
+                $this->entityManager->flush();
+                $this->addFlash($notice['warning'] ? 'error' : 'success', $notice['text']);
+            }
             $returnTo = $this->normalizeReturnTo($request->request->getString('_return_to'), $request) ?? $defaultReturnTo;
 
             $params = ['id' => $content->getId()];
@@ -272,7 +280,7 @@ class ContentController extends AbstractController
     }
 
     #[Route('/{id}/deplacer', name: 'app_content_move', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function move(Content $content, Request $request): Response
+    public function move(Content $content, Request $request, PublicationDateMover $dateMover): Response
     {
         if (!$this->isValidMoveCsrfToken($content, $request)) {
             return new JsonResponse(['ok' => false, 'error' => 'Jeton CSRF invalide. Rechargez la page.'], 403);
@@ -284,9 +292,12 @@ class ContentController extends AbstractController
         }
 
         try {
+            $oldPublication = $content->getScheduledDate();
             $content->setScheduledDate(new \DateTime($dateStr));
             $content->setUpdatedAt(new \DateTimeImmutable());
+            $dateMover->followPublication($content, $oldPublication, $content->getAsanaMontageDueOn());
             $this->entityManager->flush();
+            $this->entityManager->flush(); // horodatage de l'envoi à Asana, posé après le premier flush
         } catch (\Throwable $e) {
             return new JsonResponse(['ok' => false, 'error' => 'Impossible d\'enregistrer la date.'], 400);
         }
@@ -294,23 +305,40 @@ class ContentController extends AbstractController
         return new JsonResponse([
             'ok' => true,
             'date' => $content->getScheduledDate()?->format('Y-m-d'),
+            'notice' => $dateMover->messageFor($content),
         ]);
     }
 
     #[Route('/{id}/statut', name: 'app_content_change_status', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function changeStatus(Content $content, Request $request): Response
     {
+        $wantsJson = $request->isXmlHttpRequest();
         if (!$this->isCsrfTokenValid('status'.$content->getId(), $request->request->getString('_token'))) {
+            if ($wantsJson) {
+                return new JsonResponse(['ok' => false, 'error' => 'Session expirée. Rechargez la page.'], 403);
+            }
             $this->addFlash('error', 'Jeton CSRF invalide.');
             return $this->redirectToRoute('app_calendar');
         }
 
+        $before = $content->getStatus()?->getName();
         $statusId = $request->request->getInt('statusId');
         if ($statusId > 0) {
             $status = $this->statusRepository->find($statusId);
             if ($status) {
                 $this->contentWorkflowService->applyManualStatusChange($content, $status, 'calendrier');
             }
+        }
+
+        if ($wantsJson) {
+            $status = $content->getStatus();
+
+            return new JsonResponse([
+                'ok' => true,
+                'status' => ['id' => $status?->getId(), 'name' => $status?->getName(), 'color' => $status?->getColor()],
+                // La zone Metricool de la page client liste ces statuts : elle doit être réaffichée.
+                'reload' => array_intersect([$before, $status?->getName()], ['Prête à programmer', 'Prêt à publier']) !== [],
+            ]);
         }
 
         $referer = $request->headers->get('referer');

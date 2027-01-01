@@ -301,9 +301,9 @@
                     <td style="padding: 0.5rem;">
                         <div style="display:flex; align-items:center; gap: 0.4rem; flex-wrap: wrap;">
                             {% if content.status.color starts with '#' %}
-                                <span class="status-badge" style="background: {{ content.status.color }}; color: #ffffff;">{{ content.status.name }}</span>
+                                <span class="status-badge" data-status-of="{{ content.id }}" style="background: {{ content.status.color }}; color: #ffffff;">{{ content.status.name }}</span>
                             {% else %}
-                                <span class="status-badge status-{{ content.status.color }}">{{ content.status.name }}</span>
+                                <span class="status-badge status-{{ content.status.color }}" data-status-of="{{ content.id }}">{{ content.status.name }}</span>
                             {% endif %}
 
                             <button
@@ -318,6 +318,7 @@
                                 id="status-editor-list-{{ content.id }}"
                                 method="post"
                                 action="{{ path('app_content_change_status', {id: content.id}) }}"
+                                data-status-form="{{ content.id }}"
                                 style="display:none; gap: 0.35rem; align-items: center; flex-wrap: wrap;"
                             >
                                 <input type="hidden" name="_token" value="{{ csrf_token('status' ~ content.id) }}">
@@ -361,7 +362,7 @@ function toggleStatusEditorList(id) {
 <div style="margin-bottom: 1.5rem;">
     <div class="month-nav" style="display: inline-flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
         <a href="{{ path('app_client_show', baseParams|merge({cmonth: prevMonth|date('n'), cyear: prevMonth|date('Y')})) }}" title="Mois précédent">‹</a>
-        <span class="month-label">{{ calendarMonthStart|date('F Y')|capitalize }}</span>
+        <span class="month-label">{{ calendarMonthStart|mois_annee }}</span>
         <a href="{{ path('app_client_show', baseParams|merge({cmonth: nextMonth|date('n'), cyear: nextMonth|date('Y')})) }}" title="Mois suivant">›</a>
     </div>
     <div class="client-calendar">
@@ -415,13 +416,13 @@ function toggleStatusEditorList(id) {
                                     <div style="margin-top:0.25rem;">
                                         <div id="status-display-{{ content.id }}" class="status-display" style="display: inline-flex;">
                                             {% if content.status.color starts with '#' %}
-                                                <span class="status-badge" style="background: {{ content.status.color }}; color: #ffffff;">{{ content.status.name }}</span>
+                                                <span class="status-badge" data-status-of="{{ content.id }}" style="background: {{ content.status.color }}; color: #ffffff;">{{ content.status.name }}</span>
                                             {% else %}
-                                                <span class="status-badge status-{{ content.status.color }}">{{ content.status.name }}</span>
+                                                <span class="status-badge status-{{ content.status.color }}" data-status-of="{{ content.id }}">{{ content.status.name }}</span>
                                             {% endif %}
                                             <button type="button" class="status-edit-btn" draggable="false" title="Modifier le statut" onclick="toggleStatusEditor({{ content.id }}, true)">✎</button>
                                         </div>
-                                        <form method="post" action="{{ path('app_content_change_status', {id: content.id}) }}" id="status-editor-{{ content.id }}" class="status-editor" style="display: none;">
+                                        <form method="post" action="{{ path('app_content_change_status', {id: content.id}) }}" id="status-editor-{{ content.id }}" data-status-form="{{ content.id }}" class="status-editor" style="display: none;">
                                             <input type="hidden" name="_token" value="{{ csrf_token('status' ~ content.id) }}">
                                             <select name="statusId" class="status-inline-select" draggable="false">
                                                 {% set isVideo = fmt == 'vidéo' or fmt == 'video' %}
@@ -460,6 +461,64 @@ function toggleStatusEditorList(id) {
         display.style.display = showEditor ? 'none' : 'inline-flex';
         editor.style.display = showEditor ? 'inline-flex' : 'none';
     }
+
+    // Changement de statut sans quitter l'endroit où l'on est dans la page.
+    (function initInlineStatus() {
+        var scrollKey = 'client-scroll:' + location.pathname + location.search;
+        try {
+            var saved = sessionStorage.getItem(scrollKey);
+            if (saved !== null) {
+                sessionStorage.removeItem(scrollKey);
+                window.scrollTo(0, parseInt(saved, 10) || 0);
+            }
+        } catch (e) {}
+
+        document.querySelectorAll('form[data-status-form]').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var button = form.querySelector('button[type="submit"]');
+                if (button.disabled) return;
+                button.disabled = true;
+                fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+                    body: new FormData(form)
+                })
+                    .then(function (r) {
+                        return r.json().catch(function () { throw new Error('Session expirée ou erreur serveur. Rechargez la page.'); });
+                    })
+                    .then(function (data) {
+                        if (!data.ok) throw new Error(data.error || 'Statut non enregistré.');
+                        if (data.reload) {
+                            try { sessionStorage.setItem(scrollKey, String(window.scrollY)); } catch (err) {}
+                            window.location.reload();
+                            return;
+                        }
+                        applyStatus(form.dataset.statusForm, data.status);
+                        window.contenuToast('Statut enregistré : ' + data.status.name);
+                    })
+                    .catch(function (err) { window.contenuToast(err.message || 'Statut non enregistré.', true); })
+                    .then(function () { button.disabled = false; });
+            });
+        });
+
+        function applyStatus(id, status) {
+            document.querySelectorAll('[data-status-of="' + id + '"]').forEach(function (badge) {
+                var hex = (status.color || '').charAt(0) === '#';
+                badge.className = 'status-badge' + (hex ? '' : ' status-' + status.color);
+                badge.style.background = hex ? status.color : '';
+                badge.style.color = hex ? '#ffffff' : '';
+                badge.textContent = status.name;
+            });
+            document.querySelectorAll('form[data-status-form="' + id + '"] select').forEach(function (select) {
+                select.value = String(status.id);
+            });
+            var list = document.getElementById('status-editor-list-' + id);
+            if (list) list.style.display = 'none';
+            toggleStatusEditor(id, false);
+        }
+    })();
 
     (function initClientCalendarDragDrop() {
         var calendar = document.querySelector('.client-calendar');
@@ -579,6 +638,9 @@ function toggleStatusEditorList(id) {
                         }
                         targetEvents.appendChild(draggedEl);
                         draggedEl.classList.toggle('past-post', newDate < todayDate);
+                        if (result.data.notice) {
+                            window.contenuToast(result.data.notice.text, result.data.notice.warning);
+                        }
 
                         if (sourceCell) {
                             var sourceEvents = sourceCell.querySelector('.day-events');

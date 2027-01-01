@@ -22,26 +22,33 @@ final class VideoAsanaAssigneeSync
         Content $content,
         ?\DateTimeImmutable $previous,
         ?\DateTimeImmutable $next,
-    ): void {
+        bool $withComment = true,
+    ): bool {
         if ($previous?->format('Y-m-d') === $next?->format('Y-m-d')) {
-            return;
+            return false;
         }
         if ($next === null) {
-            return;
+            return false;
         }
 
         $taskGid = $this->resolvePrimaryTaskGid($content);
         if ($taskGid === null || !$this->asanaService->isEnabled()) {
-            return;
+            return false;
         }
 
-        if ($this->asanaService->updateTaskDueOn($taskGid, $next)) {
-            $content->markAsanaMontageDueOnPushedFromLucy();
+        if (!$this->asanaService->updateTaskDueOn($taskGid, $next)) {
+            return false;
+        }
+
+        $content->markAsanaMontageDueOnPushedFromLucy();
+        if ($withComment) {
             $this->asanaService->addCommentToTask(
                 $taskGid,
                 'Échéance mise à jour (via Gestion des contenus) : '.$next->format('d/m/Y'),
             );
         }
+
+        return true;
     }
 
     public function syncMontageAssigneeIfChanged(Content $content, ?User $previous, ?User $next): void

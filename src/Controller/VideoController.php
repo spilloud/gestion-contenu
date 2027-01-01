@@ -16,6 +16,7 @@ use App\Service\AsanaBidirectionalSyncService;
 use App\Service\CaptionRequestService;
 use App\Service\ContentFormatHelper;
 use App\Service\ContentWorkflowViewBuilder;
+use App\Service\PublicationDateMover;
 use App\Service\SubtitlesReviewAsanaTrigger;
 use App\Service\VideoAssigneeResolver;
 use Doctrine\ORM\EntityManagerInterface;
@@ -173,7 +174,7 @@ class VideoController extends AbstractController
     }
 
     #[Route('/fiche/{id}', name: 'app_video_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function show(Content $content, Request $request, ContentWorkflowService $contentWorkflowService, CaptionRequestService $captionRequests): Response
+    public function show(Content $content, Request $request, ContentWorkflowService $contentWorkflowService, CaptionRequestService $captionRequests, PublicationDateMover $dateMover): Response
     {
         // Accepte aussi les formats "vidéo-like" (ex: carrousel/carousel).
         if (!$this->contentFormatHelper->isVideoContent($content)) {
@@ -194,6 +195,8 @@ class VideoController extends AbstractController
 
         $statusBefore = $content->getStatus()?->getId();
         $captionBefore = $content->getVideoCaption();
+        $publicationBefore = $content->getScheduledDate();
+        $dueBefore = $content->getAsanaMontageDueOn();
         $prompterBefore = $content->getVideoPrompterText();
         $submagicBefore = $content->getVideoSubmagicUrl();
         $form = $this->createForm(VideoContentType::class, $content);
@@ -202,6 +205,7 @@ class VideoController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $captionRequests->keepUnseenTexts($content, $captionBefore, $prompterBefore, $submagicBefore, $request);
             $content->setUpdatedAt(new \DateTimeImmutable());
+            $dateMover->followPublication($content, $publicationBefore, $dueBefore);
             $this->entityManager->flush();
 
             $this->subtitlesReviewAsanaTrigger->ensureWhenStatusIsSubtitlesReview($content);
@@ -211,6 +215,10 @@ class VideoController extends AbstractController
             }
 
             $this->addFlash('success', 'Vidéo enregistrée.');
+            if ($notice = $dateMover->messageFor($content)) {
+                $this->entityManager->flush();
+                $this->addFlash($notice['warning'] ? 'error' : 'success', $notice['text']);
+            }
 
             $returnTo = $this->normalizeReturnTo($request->request->getString('_return_to'), $request) ?? $defaultReturnTo;
 

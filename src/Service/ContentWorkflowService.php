@@ -167,12 +167,14 @@ final class ContentWorkflowService
         $this->afterStatusChange($content, $oldName, $newStatus->getName() ?? '');
     }
 
-    public function logFieldChange(Content $content, string $actionType, string $label, string $detail, bool $flush = true): void
+    public function logFieldChange(Content $content, string $actionType, string $label, string $detail, bool $flush = true): ContentActionLog
     {
-        $this->persistLog($content, $actionType, $label, $detail);
+        $log = $this->persistLog($content, $actionType, $label, $detail);
         if ($flush) {
             $this->entityManager->flush();
         }
+
+        return $log;
     }
 
     private function markWorkflowHandled(Content $content): void
@@ -388,7 +390,7 @@ final class ContentWorkflowService
         );
     }
 
-    private function persistLog(Content $content, string $type, string $label, ?string $detail): void
+    private function persistLog(Content $content, string $type, string $label, ?string $detail): ContentActionLog
     {
         $log = new ContentActionLog();
         $log->setContent($content);
@@ -397,6 +399,8 @@ final class ContentWorkflowService
         $log->setDetail($detail);
         $log->setUser($this->currentUser());
         $this->entityManager->persist($log);
+
+        return $log;
     }
 
     private function currentUser(): ?User

@@ -8,16 +8,17 @@ use App\Entity\ContentActionLog;
 use App\Entity\User;
 use App\Service\ContentAsanaProjectSync;
 use App\Service\ContentWorkflowService;
+use App\Service\PublicationDateMover;
 use App\Service\VideoAsanaAssigneeSync;
 use App\Service\WorkflowJournalFormatter;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
-use Doctrine\ORM\Event\PreUpdateEventArgs;
 use Doctrine\ORM\Events;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 
-#[AsDoctrineListener(event: Events::preUpdate)]
+#[AsDoctrineListener(event: Events::onFlush)]
 #[AsDoctrineListener(event: Events::postFlush)]
 final class ContentAuditSubscriber
 {
@@ -27,6 +28,9 @@ final class ContentAuditSubscriber
     /** @var list<array{content: Content, previous: ?Client, next: ?Client}> */
     private array $clientMoveQueue = [];
 
+    /** @var list<ContentActionLog> */
+    private array $logs = [];
+
     public function __construct(
         private readonly ContentWorkflowService $workflowService,
         private readonly ContentAsanaProjectSync $contentAsanaProjectSync,
@@ -34,53 +38,69 @@ final class ContentAuditSubscriber
         private readonly WorkflowJournalFormatter $journalFormatter,
         private readonly Security $security,
         private readonly RequestStack $requestStack,
+        private readonly PublicationDateMover $dateMover,
     ) {
     }
 
-    public function preUpdate(PreUpdateEventArgs $args): void
+    /**
+     * onFlush et non preUpdate : une ligne de journal ajoutée pendant preUpdate n'est jamais
+     * enregistrée par Doctrine, sauf si un autre flush suit par hasard.
+     */
+    public function onFlush(OnFlushEventArgs $args): void
     {
-        $entity = $args->getObject();
-        if (!$entity instanceof Content) {
-            return;
+        $em = $args->getObjectManager();
+        $uow = $em->getUnitOfWork();
+        $this->logs = [];
+
+        foreach ($uow->getScheduledEntityUpdates() as $entity) {
+            if ($entity instanceof Content && !$this->isWorkflowRequest($entity)) {
+                $this->auditContent($entity, $uow->getEntityChangeSet($entity));
+            }
         }
 
-        if ($this->isWorkflowRequest($entity)) {
-            return;
+        $metadata = $em->getClassMetadata(ContentActionLog::class);
+        foreach ($this->logs as $log) {
+            $uow->computeChangeSet($metadata, $log);
         }
+        $this->logs = [];
+    }
 
-        $changeSet = $args->getEntityChangeSet();
+    /** @param array<string, mixed> $changeSet */
+    private function auditContent(Content $entity, array $changeSet): void
+    {
         $actor = $this->currentUser();
+        $shift = $this->dateMover->shiftFor($entity);
 
         if (isset($changeSet['status'])) {
             [$oldStatus, $newStatus] = $changeSet['status'];
             $oldName = $oldStatus?->getName() ?? '—';
             $newName = $newStatus?->getName() ?? '—';
             if ($oldName !== $newName) {
-                $this->workflowService->logFieldChange(
+                $this->log(
                     $entity,
                     ContentActionLog::TYPE_MANUAL_STATUS,
                     'Statut modifié (fiche)',
                     $this->journalFormatter->enrichTransitionDetail($entity, $oldName, $newName, $actor),
-                    false,
                 );
             }
         }
 
         if (isset($changeSet['scheduledDate'])) {
             [$old, $new] = $changeSet['scheduledDate'];
-            $this->workflowService->logFieldChange(
-                $entity,
-                ContentActionLog::TYPE_SCHEDULED_DATE_CHANGED,
-                'Date de publication modifiée',
-                $this->journalFormatter->enrichDateChangeDetail(
-                    'Publication',
-                    $old instanceof \DateTimeInterface ? $old->format('d/m/Y') : '—',
-                    $new instanceof \DateTimeInterface ? $new->format('d/m/Y') : '—',
-                    $actor,
-                    'Fiche vidéo',
-                ),
-                false,
-            );
+            $oldDate = $old instanceof \DateTimeInterface ? $old->format('d/m/Y') : '—';
+            $newDate = $new instanceof \DateTimeInterface ? $new->format('d/m/Y') : '—';
+            if ($oldDate !== $newDate) {
+                $source = $this->sourceLabel();
+                if ($shift !== null) {
+                    $source .= sprintf("\nMontage : %s → %s", $shift['from']->format('d/m/Y'), $shift['to']->format('d/m/Y'));
+                }
+                $this->log(
+                    $entity,
+                    ContentActionLog::TYPE_DATE_MOVED,
+                    'Date de publication modifiée',
+                    $this->journalFormatter->enrichDateChangeDetail('Publication', $oldDate, $newDate, $actor, $source),
+                );
+            }
         }
 
         if (isset($changeSet['asanaMontageDueOn'])) {
@@ -92,19 +112,20 @@ final class ContentAuditSubscriber
                 ? ($new instanceof \DateTimeImmutable ? $new : \DateTimeImmutable::createFromInterface($new))
                 : null;
             if ($oldDue?->format('Y-m-d') !== $newDue?->format('Y-m-d')) {
-                $this->workflowService->logFieldChange(
-                    $entity,
-                    ContentActionLog::TYPE_SCHEDULED_DATE_CHANGED,
-                    'Date de montage souhaitée modifiée',
-                    $this->journalFormatter->enrichDateChangeDetail(
-                        'Montage souhaité',
-                        $oldDue?->format('d/m/Y') ?? '—',
-                        $newDue?->format('d/m/Y') ?? '—',
-                        $actor,
-                        'Fiche vidéo',
-                    ),
-                    false,
-                );
+                if ($shift === null) {
+                    $this->log(
+                        $entity,
+                        ContentActionLog::TYPE_SCHEDULED_DATE_CHANGED,
+                        'Date de montage souhaitée modifiée',
+                        $this->journalFormatter->enrichDateChangeDetail(
+                            'Montage souhaité',
+                            $oldDue?->format('d/m/Y') ?? '—',
+                            $newDue?->format('d/m/Y') ?? '—',
+                            $actor,
+                            $this->sourceLabel(),
+                        ),
+                    );
+                }
                 $this->asanaSyncQueue[] = [
                     'content' => $entity,
                     'type' => 'montage_due',
@@ -171,11 +192,7 @@ final class ContentAuditSubscriber
                         $job['previousUser'],
                         $job['nextUser'],
                     ),
-                    'montage_due' => $this->videoAsanaAssigneeSync->syncMontageDueOnIfChanged(
-                        $job['content'],
-                        $job['previousDue'] ?? null,
-                        $job['nextDue'] ?? null,
-                    ),
+                    'montage_due' => $this->syncMontageDue($job['content'], $job['previousDue'] ?? null, $job['nextDue'] ?? null),
                     'cm' => $this->videoAsanaAssigneeSync->syncSubtitlesAfterCommunityManagerChange(
                         $job['content'],
                         $job['previousUser'],
@@ -231,13 +248,61 @@ final class ContentAuditSubscriber
             return;
         }
 
-        $this->workflowService->logFieldChange(
+        $this->log(
             $entity,
             $actionType,
             $journalLabel,
             $this->journalFormatter->enrichDelegationDetail($roleLabel, $oldUser, $newUser, $actor),
-            false,
         );
+    }
+
+    private function syncMontageDue(Content $content, ?\DateTimeImmutable $previous, ?\DateTimeImmutable $next): void
+    {
+        if ($this->dateMover->shiftFor($content) === null) {
+            $this->videoAsanaAssigneeSync->syncMontageDueOnIfChanged($content, $previous, $next);
+
+            return;
+        }
+
+        // Date déplacée : pas de recherche de tâche (lente) ni de commentaire Asana à chaque glisser.
+        if (trim((string) $content->getAsanaTaskGid()) === '') {
+            $this->dateMover->reportAsana($content, PublicationDateMover::ASANA_NO_TASK);
+
+            return;
+        }
+
+        $this->dateMover->reportAsana($content, PublicationDateMover::ASANA_FAILED);
+        if ($this->videoAsanaAssigneeSync->syncMontageDueOnIfChanged($content, $previous, $next, false)) {
+            $this->dateMover->reportAsana($content, PublicationDateMover::ASANA_OK);
+        }
+    }
+
+    /**
+     * Seules les actions d'une personne connectée sont journalisées ici : les synchros Asana,
+     * les commandes et l'API de Lucy écrivent déjà leur propre ligne.
+     */
+    private function log(Content $entity, string $type, string $label, string $detail): void
+    {
+        $request = $this->requestStack->getCurrentRequest();
+        if ($request === null || $request->isMethodSafe() || $this->currentUser() === null
+            || $request->attributes->get('_route') === 'app_video_asana_sync'
+        ) {
+            return;
+        }
+
+        $this->logs[] = $this->workflowService->logFieldChange($entity, $type, $label, $detail, false);
+    }
+
+    private function sourceLabel(): string
+    {
+        return match ((string) $this->requestStack->getCurrentRequest()?->attributes->get('_route')) {
+            'app_content_move' => 'Calendrier',
+            'app_client_campaign_move' => 'Campagne',
+            'app_derush_index' => 'Dérush',
+            'app_video_show' => 'Fiche vidéo',
+            'app_content_edit' => 'Fiche contenu',
+            default => 'Gestion des contenus',
+        };
     }
 
     private function isWorkflowRequest(Content $content): bool

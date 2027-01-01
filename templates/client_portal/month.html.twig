@@ -126,7 +126,7 @@
     <div style="display:flex; flex-wrap:wrap; gap: 0.5rem; align-items:center;">
         <div class="portal-nav">
             <a href="{{ path('app_client_agenda_month', {id: client.id, year: prevMonth|date('Y'), month: prevMonth|date('n')}) }}" title="Mois précédent">‹</a>
-            <span class="portal-label">{{ calendarMonthStart|date('F Y')|capitalize }}</span>
+            <span class="portal-label">{{ calendarMonthStart|mois_annee }}</span>
             <a href="{{ path('app_client_agenda_month', {id: client.id, year: nextMonth|date('Y'), month: nextMonth|date('n')}) }}" title="Mois suivant">›</a>
         </div>
         <a class="btn btn-sm" style="background:#64748b;" href="{{ path('app_client_agenda_year', {id: client.id, year: calendarYear}) }}">Vue annuelle {{ calendarYear }}</a>

@@ -402,7 +402,7 @@
         <div class="campaign-print-banner__main">
             <span class="campaign-print-banner__client">{{ client.name }}</span>
             <span class="campaign-print-banner__meta">{{ campaign.name }}</span>
-            <span class="campaign-print-banner__meta">{{ calendarMonthStart|date('F Y')|capitalize }}</span>
+            <span class="campaign-print-banner__meta">{{ calendarMonthStart|mois_annee }}</span>
             <span class="campaign-print-banner__meta">CM : {{ client.communityManager ? client.communityManager.name : '—' }}</span>
         </div>
         <span class="campaign-print-banner__date">Imprimé le {{ 'now'|date('d/m/Y H:i') }}</span>
@@ -506,7 +506,7 @@
     {% if campaign %}
     <div class="campaign-nav no-print">
         <a href="{{ path('app_client_campaign', {id: client.id, cmonth: prevMonth|date('n'), cyear: prevMonth|date('Y')}) }}" title="Mois précédent">‹</a>
-        <strong>{{ calendarMonthStart|date('F Y') }}</strong>
+        <strong>{{ calendarMonthStart|mois_annee }}</strong>
         <a href="{{ path('app_client_campaign', {id: client.id, cmonth: nextMonth|date('n'), cyear: nextMonth|date('Y')}) }}" title="Mois suivant">›</a>
     </div>
 

@@ -16,6 +16,8 @@ class ContentActionLog
     public const TYPE_TRANSITION = 'transition';
     public const TYPE_STEP_BACK = 'step_back';
     public const TYPE_SCHEDULED_DATE_CHANGED = 'scheduled_date_changed';
+    /** Date de publication déplacée : gardé en mémoire, volontairement absent du journal des fiches. */
+    public const TYPE_DATE_MOVED = 'date_moved';
     public const TYPE_EDITOR_CHANGED = 'editor_changed';
     public const TYPE_CM_USER_CHANGED = 'cm_user_changed';
     public const TYPE_SUBTITLES_REVIEWER_CHANGED = 'subtitles_reviewer_changed';

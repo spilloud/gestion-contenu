@@ -368,7 +368,7 @@
     <div class="calendar-topbar" style="width: 100%;">
         <div class="month-nav">
             <a href="{{ path('app_calendar', app.request.query.all|merge({month: prevMonth|date('n'), year: prevMonth|date('Y')})) }}" title="Mois précédent">‹</a>
-            <span class="month-label">{{ monthStart|date('F Y')|capitalize }}</span>
+            <span class="month-label">{{ monthStart|mois_annee }}</span>
             <a href="{{ path('app_calendar', app.request.query.all|merge({month: nextMonth|date('n'), year: nextMonth|date('Y')})) }}" title="Mois suivant">›</a>
         </div>
     </div>
@@ -464,7 +464,7 @@
 
 {% if view == 'calendar' %}
 <div class="week-calendar">
-    <h2>{{ monthStart|date('F Y')|capitalize }}</h2>
+    <h2>{{ monthStart|mois_annee }}</h2>
     {% set gridStart = monthStart|date_modify('monday this week') %}
     <table>
         <thead>
@@ -772,6 +772,9 @@
                         }
                         targetEvents.appendChild(draggedEl);
                         draggedEl.classList.toggle('past-post', newDate < todayDate);
+                        if (result.data.notice) {
+                            window.contenuToast(result.data.notice.text, result.data.notice.warning);
+                        }
 
                         if (sourceCell) {
                             var sourceEvents = sourceCell.querySelector('.day-events');

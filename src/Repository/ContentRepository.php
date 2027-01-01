@@ -384,4 +384,56 @@ class ContentRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * Recherche du haut de page : chaque mot doit être dans le titre ou le nom du client, sans tenir
+     * compte des accents ni des majuscules. Les dates les plus proches d'aujourd'hui d'abord.
+     *
+     * @return list<array{id: int, title: string, scheduled_date: string, client: string, format: string, status: string}>
+     */
+    public function searchByText(string $query, int $limit = 12): array
+    {
+        [$where, $params] = self::searchWords($query, "c.title || ' ' || cl.name");
+
+        return $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT c.id, c.title, c.scheduled_date, cl.name AS client, f.name AS format, s.name AS status
+             FROM content c
+             JOIN client cl ON cl.id = c.client_id
+             JOIN format f ON f.id = c.format_id
+             JOIN status s ON s.id = c.status_id
+             WHERE '.$where.'
+             ORDER BY abs(c.scheduled_date - CURRENT_DATE), c.id DESC
+             LIMIT '.$limit,
+            $params,
+        );
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    public function searchClientsByText(string $query, int $limit = 5): array
+    {
+        [$where, $params] = self::searchWords($query, 'cl.name');
+
+        return $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT cl.id, cl.name FROM client cl WHERE cl.is_archived = false AND '.$where.' ORDER BY cl.name LIMIT '.$limit,
+            $params,
+        );
+    }
+
+    /** @return array{0: string, 1: array<string, string>} */
+    private static function searchWords(string $query, string $column): array
+    {
+        $normalize = static fn (string $expr): string => sprintf(
+            "translate(replace(lower(%s), '’', ''''), 'àâäáãéèêëíìîïóòôöõúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')",
+            $expr,
+        );
+
+        $where = [];
+        $params = [];
+        foreach (array_slice(preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 6) as $i => $word) {
+            $where[] = $normalize($column).' LIKE '.$normalize(':w'.$i);
+            $params['w'.$i] = '%'.addcslashes($word, '%_\\').'%';
+        }
+
+        return [$where === [] ? 'false' : implode(' AND ', $where), $params];
+    }
 }

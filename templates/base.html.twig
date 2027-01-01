@@ -235,6 +235,25 @@
             }
             .user-dropdown-menu a:hover { background: var(--sidebar-hover); color: #fff; }
             .page-content { padding: 1.5rem; }
+            .contenu-toast {
+                position: fixed;
+                right: 1.25rem;
+                bottom: 1.25rem;
+                z-index: 60;
+                max-width: min(26rem, calc(100vw - 2.5rem));
+                padding: 0.75rem 0.95rem;
+                border-radius: 10px;
+                border: 1px solid var(--flash-success-border);
+                background: var(--flash-success-bg);
+                color: var(--flash-success-text);
+                box-shadow: var(--shadow-dropdown);
+                font-size: 0.9rem;
+            }
+            .contenu-toast.is-warning {
+                border-color: var(--flash-error-border);
+                background: var(--flash-error-bg);
+                color: var(--flash-error-text);
+            }
             .flash-success, .flash-error {
                 padding: 0.8rem 0.9rem;
                 border-radius: 0.6rem;
@@ -745,6 +764,7 @@
         <main class="main">
             <header class="topbar">
                 <div class="title">Dashboard Contenu</div>
+                {% if is_granted('ROLE_USER') %}{% include '_search.html.twig' %}{% endif %}
                 <div class="topbar-actions">
                     <span class="theme-switch-wrap">
                     <button type="button" id="themeToggle" class="theme-switch" role="switch" aria-checked="false" title="Thème clair">
@@ -780,6 +800,7 @@
                     {% endif %}
                 </div>
             </header>
+            <div id="contenuToast" class="contenu-toast" role="status" aria-live="polite" hidden></div>
             <div class="page-content">
                 {% for message in app.flashes('success') %}
                     <div class="flash-success">{{ message }}</div>
@@ -792,6 +813,16 @@
         </main>
     </div>
     <script>
+        window.contenuToast = function (text, warning) {
+            var box = document.getElementById('contenuToast');
+            if (!box) return;
+            box.textContent = text;
+            box.classList.toggle('is-warning', !!warning);
+            box.hidden = false;
+            clearTimeout(box._timer);
+            box._timer = setTimeout(function () { box.hidden = true; }, warning ? 10000 : 4000);
+        };
+
         (function () {
             var body = document.body;
             var savedTheme = localStorage.getItem('contenu-theme');
